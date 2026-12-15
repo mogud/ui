@@ -1,0 +1,39 @@
+//! 使用确定的编辑器状态生成预览，便于对比渲染结果。
+
+import src.editor
+import src.graphics as gfx
+
+internal fun Snapshot(dev: gfx.Device, path: String, variant: String) -> I64 {
+	let layout = editor.LayoutFor(1280, 822, false)
+	let image = gfx.Bitmap(dev, 1280, 822)
+	defer image.Dispose()
+	let c = image.canvas
+	if !c.Valid() { return 2 }
+	let a = editor.NewStudio()
+	if variant == "motion" {
+		editor.Choose(a, 1)
+		a.dark = true
+		a.darkMix = 1.0
+		a.tab = 1
+		a.panelSlide = 1.0
+		a.player.playing = false
+		a.player.position = 0.38
+		a.transition.fade = 0.0
+	}
+	if variant == "export" {
+		a.dialog = editor.EXPORT
+		a.reveal = 1.0
+	}
+	if variant == "help" {
+		a.dialog = editor.HELP
+		a.reveal = 1.0
+	}
+	if variant == "menu" {
+		a.menu = editor.STYLE
+	}
+	let images = EmptyImages()
+	defer DropImages(images)
+	if !DrawFrame(c, a, layout, images) || !image.Save(path) { return 3 }
+	Println("已生成 " + path)
+	0
+}

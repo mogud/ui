@@ -1,0 +1,112 @@
+//! 鼠标命中、捕获与释放。弹层和菜单优先于底层控件。
+
+import src.model
+
+internal struct InputState {
+	internal x: F64 = -1.0
+	internal hot: I64 = 0
+	internal down: I64 = 0
+	internal hoverTime: F64 = 0.0
+	internal keyFocus: I64 = 0
+	dragEdit: Bool = false
+}
+
+internal fun Enabled(a: ^Studio, id: I64) -> Bool {
+	if id == UNDO { return a.history.past.Len() != 0 }
+	if id == REDO { return a.history.future.Len() != 0 }
+	if id == SHORTER { return a.scene.duration > 4 }
+	if id == LONGER { return a.scene.duration < 30 }
+	true
+}
+
+internal fun Visible(a: ^Studio, id: I64) -> Bool {
+	if a.dialog != 0 {
+		return id == CLOSE_DIALOG || id == CONFIRM || a.dialog == EXPORT && id >= SIZE && id < SIZE + 3
+	}
+	if a.menu != 0 {
+		return id >= OPTION && id < OPTION + if a.menu == RATE { 5 } else { 3 }
+	}
+	if a.expanded { return id >= EXPAND && id <= RESTART }
+	if id >= 1 && id <= NEXT { return true }
+	if id >= THUMB && id < THUMB + model.SCENES { return true }
+	if id >= RESET && id <= MOTION || id == RANDOM { return true }
+	if a.tab == 0 { return id >= SWATCH && id <= GRID }
+	id >= FORWARD && id < FPS + 3
+}
+
+internal fun ControlBox(a: ^Studio, l: Layout, id: I64) -> model.Box {
+	if a.dialog != 0 { return l.ModalItem(a.dialog, id) }
+	if a.menu != 0 { return l.Option(a.menu, id - OPTION) }
+	l.Item(id)
+}
+
+internal fun Hit(a: ^Studio, l: Layout, x: F64, y: F64) -> I64 {
+	for id in 1..CONTROL_LIMIT {
+		if Visible(a, id) && ControlBox(a, l, id).Contains(x, y) { return id }
+	}
+	if a.dialog == 0 && a.menu == 0 && l.screen.Contains(x, y) && !l.player.Contains(x, y) {
+		return STAGE
+	}
+	0
+}
+
+internal fun Move(a: ^Studio, l: Layout, x: F64, y: F64) {
+	a.input.x = x
+	let hot = Hit(a, l, x, y)
+	if hot != a.input.hot {
+		a.input.hoverTime = 0.0
+		a.input.hot = hot
+	}
+	if Slider(a.input.down) {
+		Scrub(a, l, a.input.down, x)
+	}
+}
+
+internal fun CloseOverlay(a: ^Studio) {
+	a.menu = 0
+	a.dialog = 0
+	a.input.keyFocus = 0
+	a.input.hot = 0
+}
+
+internal fun Press(a: ^Studio, l: Layout, x: F64, y: F64) {
+	let onTag = a.tour.active && TourTag().Contains(x, y)
+	TakeOver(a)
+	Move(a, l, x, y)
+	if onTag {
+		a.input.hot = 0
+		return
+	}
+	let id = a.input.hot
+	a.input.keyFocus = 0
+	if a.title.editing && id != TITLE {
+		FinishTitle(a, true)
+	}
+	if id == 0 {
+		if a.menu != 0 || a.dialog != 0 && !l.Dialog(a.dialog).Contains(x, y) {
+			CloseOverlay(a)
+		}
+		return
+	}
+	if !Enabled(a, id) { return }
+	a.input.down = id
+	a.input.dragEdit = false
+	if Slider(id) {
+		Scrub(a, l, id, x)
+	}
+}
+
+internal fun CancelDrag(a: ^Studio) {
+	a.input.down = 0
+	a.input.dragEdit = false
+}
+
+internal fun Lift(a: ^Studio, l: Layout, x: F64, y: F64) {
+	Move(a, l, x, y)
+	let id = a.input.down
+	CancelDrag(a)
+	if id != 0 && id == a.input.hot && !Slider(id) {
+		Activate(a, id)
+	}
+	a.input.hoverTime = 0.0
+}

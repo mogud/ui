@@ -1,0 +1,102 @@
+//! 所有图形由归一化坐标和一个可回放的时间参数生成，不依赖贴图。
+
+import core.math
+import src.graphics as gfx
+import src.model
+
+struct Art {
+	c: gfx.Canvas
+	r: model.Box
+	s: model.Scene
+	p: model.Ramp
+	t: F64
+	amp: F64
+	motion: F64
+	glow: F64
+	scale: F64
+	tiny: Bool
+}
+
+internal fun PaintScene(c: gfx.Canvas, r: model.Box, s: model.Scene, position: F64, tiny: Bool) {
+	var colors = model.Palette(s.palette)
+	var glow = s.glow as F64 / 100.0
+	if s.mode == 1 {
+		colors = model.FadeRamp(colors, 0xffffff, 0.15)
+		glow = math.Min(1.0, glow * 1.4)
+	}
+	if s.mode == 2 {
+		glow *= 0.22
+	}
+	let a = Art{
+		c: c
+		r: r
+		s: s
+		p: colors
+		t: model.Phase(s, position)
+		amp: s.amplitude as F64 * 0.01
+		motion: s.motion as F64 * 0.01
+		glow: glow
+		scale: r.w / 860.0
+		tiny: tiny
+	}
+	c.Clip(r)
+	c.Fill(r, 0.0, 0x090a1e)
+	if s.kind == 1 {
+		Sunset(a)
+	} else if s.kind == 2 {
+		Tide(a)
+	} else if s.kind == 3 {
+		Orbit(a)
+	} else {
+		Silk(a)
+	}
+	c.Unclip()
+}
+
+// 散点坐标只依赖序号和种子，避免每次重画时闪烁。
+fun Jitter(i: I64, seed: I64) -> F64 {
+	let n = (i * 7919 + seed * 313 + 17) % 65521
+	((n * n * 157 + n * 67 + 137) % 65521) as F64 / 65521.0
+}
+
+def Art {
+	fun X(self, t: F64) -> F64 {
+		self.r.x + t * self.r.w
+	}
+
+	fun Y(self, t: F64) -> F64 {
+		self.r.y + t * self.r.h
+	}
+
+	fun Light(self, x: F64, y: F64, rx: F64, ry: F64, rgb: I64, opacity: F64) {
+		self.c.Glow(self.X(x), self.Y(y), rx * self.r.w, ry * self.r.h, rgb, opacity * self.glow)
+	}
+
+	fun Stars(self, reach: F64) {
+		if !self.s.particles { return }
+		let count = if self.tiny { 42 } else { 126 + self.s.density * 2 }
+		let seed = self.s.seed + 13
+		let wind = self.motion * 0.024
+		for i in 0..count {
+			let angle = Jitter(i, 19) * math.TAU
+			let beat = math.Sin(self.t + angle)
+			let x = self.X(Jitter(i, seed) + wind * beat)
+			let y = self.Y(Jitter(i, seed + 7) * reach + wind * math.Cos(self.t + angle))
+			let light = Jitter(i, seed + 47)
+			let radius = (0.3 + light * light * 1.05) * self.scale
+			let tint = if i % 3 == 0 {
+				self.p.a
+			} else if i % 3 == 1 {
+				0xffffff
+			} else {
+				self.p.e
+			}
+			let alpha = 0.40 + 0.23 * beat + light * 0.26
+			self.c.Dot(x, y, math.Max(0.4, radius), tint, alpha)
+			if !self.tiny && i % 19 == 0 {
+				self.c.Glow(x, y, radius * 8.0, radius * 8.0, tint, alpha * self.glow * 0.5)
+				self.c.Dot(x, y, radius * 1.15, 0xffffff, alpha)
+			}
+		}
+	}
+}

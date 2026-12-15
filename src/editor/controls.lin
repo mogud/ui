@@ -1,0 +1,48 @@
+//! 每组控件占用连续编号，绘制、鼠标命中和键盘焦点共用这张表。
+
+internal const TITLE: I64 = 1
+internal const UNDO: I64 = 2
+internal const REDO: I64 = 3
+internal const HELP: I64 = 4
+internal const THEME: I64 = 5
+internal const EXPORT: I64 = 6
+internal const MINIMIZE: I64 = 7
+internal const MAXIMIZE: I64 = 8
+internal const QUIT: I64 = 9
+internal const EXPAND: I64 = 10
+internal const PLAY: I64 = 11
+internal const SEEK: I64 = 12
+internal const REPEAT: I64 = 13
+internal const RATE: I64 = 14
+internal const RESTART: I64 = 15
+internal const PREV: I64 = 16
+internal const NEXT: I64 = 17
+internal const THUMB: I64 = 20
+internal const RESET: I64 = 25
+internal const LOOK: I64 = 26
+internal const MOTION: I64 = 27
+internal const SWATCH: I64 = 30
+internal const STYLE: I64 = 36
+internal const AMOUNT: I64 = 37
+internal const DENSITY: I64 = 38
+internal const GLOW: I64 = 39
+internal const STARS: I64 = 40
+internal const GRID: I64 = 41
+internal const RANDOM: I64 = 42
+internal const FORWARD: I64 = 43
+internal const REVERSE: I64 = 44
+internal const EASING: I64 = 45
+internal const SHORTER: I64 = 46
+internal const LONGER: I64 = 47
+internal const MOVEMENT: I64 = 48
+internal const LOOPING: I64 = 49
+internal const FOLLOW: I64 = 50
+internal const FPS: I64 = 51
+internal const CLOSE_DIALOG: I64 = 55
+internal const CONFIRM: I64 = 56
+internal const SIZE: I64 = 57
+internal const OPTION: I64 = 60
+internal const STAGE: I64 = 70
+
+// 键盘导航只遍历可聚焦控件，预览画布单独做命中测试。
+const CONTROL_LIMIT: I64 = OPTION + 5

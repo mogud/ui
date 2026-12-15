@@ -1,0 +1,222 @@
+//! 将 Win32 消息转换为逻辑坐标、键盘输入或系统窗口操作。
+@file:Unsafe
+
+import core.math
+import std.time
+import src.editor
+
+fun ScreenX(lp: I64) -> I64 {
+	(lp & 65535) as I16 as I64
+}
+
+fun ScreenY(lp: I64) -> I64 {
+	(lp >> 16 & 65535) as I16 as I64
+}
+
+fun NonClient(hwnd: I64, host: ^Host, lp: I64) -> I64 {
+	var p: Array[I32, 2] = [ScreenX(lp) as I32, ScreenY(lp) as I32]
+	_ = toClient(hwnd, p.AsPtr())
+	let x = p[0] as I64
+	let y = p[1] as I64
+	let a = host.app
+	let l = ClientLayout(host)
+	if !a.maximized {
+		let pad = math.MaxI64(5, (5.0 * l.scale) as I64)
+		let left = x < pad
+		let right = x >= host.width - pad
+		let top = y < pad
+		let bottom = y >= host.height - pad
+		if top && left { return HTTOPLEFT }
+		if top && right { return HTTOPRIGHT }
+		if bottom && left { return HTBOTTOMLEFT }
+		if bottom && right { return HTBOTTOMRIGHT }
+		if left { return HTLEFT }
+		if right { return HTRIGHT }
+		if top { return HTTOP }
+		if bottom { return HTBOTTOM }
+	}
+	let dx = x as F64 / l.scale
+	let dy = y as F64 / l.scale
+	if a.tour.active && editor.TourTag().Contains(dx, dy) { return HTCLIENT }
+	if !a.expanded && dy < 68.0 && a.dialog == 0 && a.menu == 0 && editor.Hit(a, l, dx, dy) == 0 {
+		return HTCAPTION
+	}
+	HTCLIENT
+}
+
+fun WorkArea(hwnd: I64, info: *I32) {
+	let monitor = windowMonitor(hwnd, 2)
+	var data: Array[I32, 10] = Array.Zero()
+	data[0] = 40
+	if monitor != 0 && monitorInfo(monitor, data.AsPtr()) != 0 {
+		info[2] = data[7] - data[5]
+		info[3] = data[8] - data[6]
+		info[4] = data[5] - data[1]
+		info[5] = data[6] - data[2]
+	}
+	info[6] = 880
+	info[7] = 560
+}
+
+fun Actions(hwnd: I64, host: ^Host) {
+	let a = host.app
+	let cmd = a.request
+	a.request = 0
+	if cmd == editor.MINIMIZE {
+		_ = showWindow(hwnd, 6)
+	}
+	if cmd == editor.MAXIMIZE {
+		if a.maximized {
+			_ = showWindow(hwnd, 9)
+		} else {
+			_ = showWindow(hwnd, 3)
+		}
+	}
+	if cmd == editor.EXPORT {
+		host.busy = true
+		SaveFrame(hwnd, host.dev, a)
+		host.busy = false
+		host.last = time.NowNanos()
+	}
+	if cmd == editor.QUIT {
+		_ = destroyWindow(hwnd)
+		return
+	}
+	host.idle = false
+	_ = invalidate(hwnd, 0, 0)
+}
+
+fun HandlePointer(hwnd: I64, host: ^Host, msg: U32, lp: I64) {
+	let l = ClientLayout(host)
+	let x = ScreenX(lp) as F64 / l.scale
+	let y = ScreenY(lp) as F64 / l.scale
+	let a = host.app
+	if msg == WM_MOUSEMOVE {
+		if !host.tracking {
+			var info: Array[I64, 3] = [0x200000018, hwnd, 0]
+			host.tracking = trackMouse(info.AsPtr()) != 0
+		}
+		let old = a.input.hot
+		editor.Move(a, l, x, y)
+		if old == a.input.hot && a.input.down == 0 && !(a.player.follow && a.input.hot == editor.STAGE) {
+			return
+		}
+	} else if msg == WM_LBUTTONDOWN {
+		editor.Press(a, l, x, y)
+		if a.input.down != 0 {
+			_ = capture(hwnd)
+		}
+	} else {
+		editor.Lift(a, l, x, y)
+		_ = releaseCapture()
+	}
+	Actions(hwnd, host)
+}
+
+fun WindowProc(hwnd: I64, msg: U32, wp: I64, lp: I64) -> I64 {
+	// 无系统标题栏，保留原生移动、缩放、贴靠与最大化语义。
+	if msg == WM_NCCALCSIZE && wp != 0 { return 0 }
+	if msg == WM_GETMINMAXINFO {
+		WorkArea(hwnd, lp as *I32)
+		return 0
+	}
+	if msg == WM_ERASEBKGND { return 1 }
+	if msg == WM_DESTROY {
+		_ = killTimer(hwnd, 1)
+		postQuit(0)
+		return 0
+	}
+	if let .Some(host) = windowHost {
+		let a = host.app
+		if msg == WM_NCHITTEST { return NonClient(hwnd, host, lp) }
+		if msg == WM_SIZE {
+			if wp != 1 {
+				a.maximized = isZoomed(hwnd) != 0
+				host.width = lp & 65535
+				host.height = lp >> 16 & 65535
+				if host.canvas.Valid() && host.width > 0 && host.height > 0 {
+					if !host.canvas.Resize(host.width, host.height) {
+						DropTarget(host)
+					}
+				}
+				_ = invalidate(hwnd, 0, 0)
+			}
+			return 0
+		}
+		if msg == WM_DPICHANGED {
+			let pos = lp as *I32
+			_ = positionWindow(hwnd, 0, pos[0], pos[1], pos[2] - pos[0], pos[3] - pos[1], 0x14)
+			return 0
+		}
+		if msg == WM_PAINT {
+			var info: Array[I64, 10] = Array.Zero()
+			_ = beginPaint(hwnd, info.AsPtr())
+			PaintWindow(hwnd, host)
+			_ = endPaint(hwnd, info.AsPtr())
+			return 0
+		}
+		if msg == WM_TIMER {
+			Animate(hwnd, host)
+			return 0
+		}
+		if msg == WM_MOUSEMOVE || msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP {
+			HandlePointer(hwnd, host, msg, lp)
+			return 0
+		}
+		if msg == WM_CAPTURECHANGED {
+			editor.CancelDrag(a)
+			return 0
+		}
+		if msg == WM_MOUSELEAVE {
+			host.tracking = false
+			a.input.hot = 0
+			a.input.hoverTime = 0.0
+			_ = invalidate(hwnd, 0, 0)
+			return 0
+		}
+		if msg == WM_SETCURSOR && lp & 65535 == HTCLIENT {
+			let cursor = if a.title.editing && a.input.hot == editor.TITLE {
+				32513
+			} else if a.input.hot != 0 && editor.Enabled(a, a.input.hot) {
+				32649
+			} else {
+				32512
+			}
+			_ = setCursor(loadCursor(0, cursor))
+			return 1
+		}
+		if msg == WM_MOUSEWHEEL {
+			editor.TakeOver(a)
+			let delta = if ScreenY(wp) > 0 { 1 } else { -1 }
+			editor.Adjust(a, a.input.hot, delta)
+			Actions(hwnd, host)
+			return 0
+		}
+		if msg == WM_KEYDOWN {
+			let ctrl = keyState(17) < 0
+			let shift = keyState(16) < 0
+			let repeated = lp & 0x40000000 != 0
+			if !repeated || a.title.editing || wp >= 37 && wp <= 40 {
+				editor.Key(a, wp, ctrl, shift)
+			}
+			Actions(hwnd, host)
+			return 0
+		}
+		if msg == WM_CHAR {
+			editor.InsertTitle(a, wp)
+			_ = invalidate(hwnd, 0, 0)
+			return 0
+		}
+		if msg == WM_KILLFOCUS {
+			if a.title.editing {
+				editor.FinishTitle(a, true)
+			}
+			if a.menu != 0 {
+				editor.CloseOverlay(a)
+			}
+			editor.CancelDrag(a)
+			_ = invalidate(hwnd, 0, 0)
+		}
+	}
+	defaultProc(hwnd, msg, wp, lp)
+}

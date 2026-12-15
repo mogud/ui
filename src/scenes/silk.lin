@@ -1,0 +1,83 @@
+//! 极光丝带。用三次贝塞尔曲线绘制交织的发光线条。
+
+import core.math
+import src.graphics as gfx
+import src.model
+
+// 四组控制点随时间移动。沿丝带宽度插值得到一簇扭转的三次曲线。
+fun Thread(a: Art, u: F64, layer: I64, brush: gfx.Brush, width: F64) {
+	let m = a.motion
+	let t = a.t
+	let bend = math.Sin(t + u * 1.7) * m
+	let flow = math.Cos(t - u * 1.4) * m
+	let tilt = math.Sin(t * 2.0 + u * 2.1) * m
+	let gain = 0.14 + a.amp * 1.31
+	let h = a.r.h * gain
+	let mid = a.r.Cy() + a.r.h * 0.025
+	let x = a.r.x
+	let w = a.r.w
+	let v = u - 0.5
+	let k = u * (1.0 - u)
+	let b = if layer == 0 { -1.0 } else { 1.0 }
+	let left = mid + h * (v * 0.31 + 0.07 * flow + 0.10 * b)
+	let peak = mid + h * (b * (0.19 + 0.13 * bend) + v * 0.24 + k * 0.06)
+	let valley = mid + h * (b * (-0.09 + 0.08 * tilt) - v * 0.28 + k * 0.17)
+	let last = mid + h * (b * 0.12 + 0.15 * flow + v * 0.33)
+	let pivot = 0.28 + 0.088 * bend + v * 0.13
+	let hinge = 0.645 + 0.072 * flow - v * 0.055
+	let path = a.c.Path(x - 0.07 * w, left)
+	path.Cubic(x + 0.055 * w, left - h * (b * 0.03 + v * 0.7), x + (pivot - 0.14) * w, peak, x + pivot * w, peak)
+	path.Cubic(x + (pivot + 0.117) * w, peak, x + (hinge - 0.117) * w, valley, x + hinge * w, valley)
+	path.Cubic(x + (hinge + 0.22) * w, valley, x + 0.87 * w, mid + h * (b * 0.36 - v * 0.36 + 0.28 * bend), x + 1.08 * w, last)
+	path.Finish(brush, width)
+}
+
+fun Silk(a: Art) {
+	let blue = a.p.b
+	let pink = a.p.d
+	let sway = 0.08 * math.Sin(a.t)
+	a.Light(0.12, 0.52 + sway, 0.59, 0.86, blue, 0.49)
+	a.Light(0.6, 0.63, 0.49, 0.65, a.p.c, 0.42)
+	a.Light(0.91, 0.48 - sway, 0.42, 0.62, pink, 0.41)
+	a.Light(0.47, 0.52, 0.29, 0.23, a.p.c, 0.52)
+	a.Stars(1.0)
+	let axis = model.Rect(a.r.x, a.r.Cy(), a.r.w, 0.0)
+	let grad = a.c.Linear(axis, a.p)
+	let light = a.c.Linear(axis, model.FadeRamp(a.p, 0xffffff, 0.64))
+	let dim = a.c.Linear(axis, model.FadeRamp(a.p, 0x100847, 0.24))
+	let n = if a.tiny { 26 } else { 18 + a.s.density * 7 / 10 }
+	for layer in 0..2 {
+		let strength = if layer == 0 { 0.66 } else { 1.0 }
+		if a.s.mode != 2 {
+			for j in 0..8 {
+				let u = j as F64 / 7.0
+				grad.Opacity(0.14 * a.glow * strength)
+				Thread(a, u, layer, grad, 15.0 * a.scale)
+			}
+		}
+		for j in 0..n {
+			let u = j as F64 / (n - 1) as F64
+			let f = math.Cos(u * math.TAU)
+			let sheen = math.Cos(u * 17.0 + a.t) * 0.13
+			let thread = if j % 8 == 0 {
+				light
+			} else if j % 3 == 1 {
+				dim
+			} else {
+				grad
+			}
+			thread.Opacity((0.50 + f * 0.28 + sheen) * strength)
+			let width = if a.tiny { 0.75 } else { 1.03 * a.scale }
+			Thread(a, u, layer, thread, width)
+		}
+		if a.s.mode != 2 {
+			grad.Opacity(strength * a.glow * 0.37)
+			Thread(a, 1.0, layer, grad, 6.0 * a.scale)
+		}
+		light.Opacity(strength * 0.91)
+		Thread(a, 1.0, layer, light, 1.55 * a.scale)
+	}
+	dim.Dispose()
+	light.Dispose()
+	grad.Dispose()
+}

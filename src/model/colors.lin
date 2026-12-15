@@ -1,0 +1,103 @@
+//! 配色与插值使用 0xRRGGBB。这里不持有画刷或平台资源。
+
+internal struct Ramp {
+	internal a: I64
+	internal b: I64
+	internal c: I64
+	internal d: I64
+	internal e: I64
+}
+
+internal fun Mix(a: I64, b: I64, t: F64) -> I64 {
+	let r = (a >> 16 & 255) as F64
+	let g = (a >> 8 & 255) as F64
+	let blue = (a & 255) as F64
+	let red = r + ((b >> 16 & 255) as F64 - r) * t
+	let green = g + ((b >> 8 & 255) as F64 - g) * t
+	let last = blue + ((b & 255) as F64 - blue) * t
+	red as I64 << 16 | green as I64 << 8 | last as I64
+}
+
+internal fun Blend(a: I64, b: I64) -> Ramp {
+	Ramp{
+		a: a
+		b: Mix(a, b, 0.25)
+		c: Mix(a, b, 0.5)
+		d: Mix(a, b, 0.75)
+		e: b
+	}
+}
+
+internal fun PaletteName(i: I64) -> String {
+	if i == 1 { return "暮色橙" }
+	if i == 2 { return "碧海青" }
+	if i == 3 { return "星云紫" }
+	if i == 4 { return "冰川蓝" }
+	if i == 5 { return "绯樱粉" }
+	"幻彩"
+}
+
+internal fun Palette(i: I64) -> Ramp {
+	if i == 1 {
+		return Ramp{
+			a: 0x9044ff
+			b: 0xee4884
+			c: 0xff674d
+			d: 0xffac51
+			e: 0xffed9c
+		}
+	}
+	if i == 2 {
+		return Ramp{
+			a: 0x1954e9
+			b: 0x049df6
+			c: 0x0fe1ed
+			d: 0x3bf5b1
+			e: 0xe0ffad
+		}
+	}
+	if i == 3 {
+		return Ramp{
+			a: 0x405bff
+			b: 0x843dff
+			c: 0xd350fc
+			d: 0xff6caa
+			e: 0xffc095
+		}
+	}
+	if i == 4 {
+		return Ramp{
+			a: 0x7c69f7
+			b: 0x387bff
+			c: 0x14bcff
+			d: 0x65edff
+			e: 0xf3fcff
+		}
+	}
+	if i == 5 {
+		return Ramp{
+			a: 0xc52b88
+			b: 0xff5184
+			c: 0xff939c
+			d: 0xffbdca
+			e: 0xffedf3
+		}
+	}
+	Ramp{
+		a: 0x13e7ec
+		b: 0x227aff
+		c: 0x9652ff
+		d: 0xff49bb
+		e: 0xffb66e
+	}
+}
+
+internal fun FadeRamp(p: Ramp, to: I64, t: F64) -> Ramp {
+	Ramp{
+		a: Mix(p.a, to, t)
+		b: Mix(p.b, to, t)
+		c: Mix(p.c, to, t)
+		d: Mix(p.d, to, t)
+		e: Mix(p.e, to, t)
+	}
+}

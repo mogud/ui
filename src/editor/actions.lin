@@ -1,0 +1,151 @@
+//! 控件操作和菜单选项。需要打开系统对话框的操作交给窗口层处理。
+
+import core.math
+import src.model
+
+internal fun MenuValue(a: ^Studio) -> I64 {
+	if a.menu == RATE { return a.player.speed }
+	if a.menu == EASING { return a.scene.ease }
+	a.scene.mode
+}
+
+internal fun MenuText(menu: I64, i: I64) -> String {
+	if menu == RATE { return model.SpeedName(i) }
+	if menu == EASING { return model.EaseName(i) }
+	model.ModeName(i)
+}
+
+fun ChangeDuration(a: ^Studio, delta: I64) {
+	let duration = math.ClampI64(a.scene.duration + delta, 4, 30)
+	if duration != a.scene.duration {
+		Remember(a)
+		a.scene.duration = duration
+	}
+}
+
+fun Activate(a: ^Studio, id: I64) {
+	if !Enabled(a, id) { return }
+	if id >= OPTION && id < OPTION + 5 && a.menu != 0 {
+		let value = id - OPTION
+		if a.menu == RATE {
+			a.player.speed = value
+		} else if value != MenuValue(a) {
+			Transition(a)
+			Remember(a)
+			if a.menu == EASING {
+				a.scene.ease = value
+			} else {
+				a.scene.mode = value
+			}
+		}
+		CloseOverlay(a)
+		return
+	}
+	if id == CLOSE_DIALOG {
+		CloseOverlay(a)
+		return
+	}
+	if id == CONFIRM {
+		if a.dialog == EXPORT {
+			a.request = EXPORT
+		}
+		CloseOverlay(a)
+		return
+	}
+	if id >= SIZE && id < SIZE + 3 {
+		a.exportSize = id - SIZE
+		return
+	}
+	if id == STYLE || id == EASING || id == RATE {
+		a.menu = id
+		a.input.keyFocus = OPTION + MenuValue(a)
+		a.input.hot = 0
+		return
+	}
+	if id == EXPORT || id == HELP {
+		a.dialog = id
+		a.reveal = 0.0
+		a.input.hot = 0
+		a.input.keyFocus = 0
+		return
+	}
+	if id == TITLE {
+		a.title.editing = true
+		a.title.draft = a.title.value
+		a.title.caret = a.title.value.Len()
+		a.title.selected = true
+	}
+	if id == UNDO || id == REDO {
+		Restore(a, id == REDO)
+	}
+	if id == THEME {
+		a.dark = !a.dark
+	}
+	if id >= MINIMIZE && id <= QUIT {
+		a.request = id
+	}
+	if id == EXPAND {
+		a.expanded = !a.expanded
+		a.input.keyFocus = 0
+		a.input.hot = 0
+	}
+	if id == PLAY || id == STAGE {
+		if !a.player.playing && a.player.position >= 1.0 {
+			a.player.position = 0.0
+		}
+		a.player.playing = !a.player.playing
+	}
+	if id == RESTART {
+		a.player.position = 0.0
+	}
+	if id == REPEAT || id == LOOPING {
+		a.player.loop = !a.player.loop
+	}
+	if id == FOLLOW {
+		a.player.follow = !a.player.follow
+	}
+	if id == PREV {
+		Choose(a, (a.scene.kind + model.SCENES - 1) % model.SCENES)
+	}
+	if id == NEXT {
+		Choose(a, (a.scene.kind + 1) % model.SCENES)
+	}
+	if id >= THUMB && id < THUMB + model.SCENES && id - THUMB != a.scene.kind {
+		Choose(a, id - THUMB)
+	}
+	if id == RESET {
+		Choose(a, a.scene.kind)
+		Notify(a, "已恢复场景预设")
+	}
+	if id == LOOK || id == MOTION {
+		a.tab = id - LOOK
+	}
+	if id >= SWATCH && id < SWATCH + model.PALETTES && a.scene.palette != id - SWATCH {
+		Transition(a)
+		Remember(a)
+		a.scene.palette = id - SWATCH
+	}
+	if id == STARS {
+		Remember(a)
+		a.scene.particles = !a.scene.particles
+	}
+	if id == GRID {
+		a.grid = !a.grid
+	}
+	if id == RANDOM {
+		Shuffle(a)
+	}
+	if (id == FORWARD || id == REVERSE) && a.scene.reverse != (id == REVERSE) {
+		Remember(a)
+		a.scene.reverse = id == REVERSE
+	}
+	if id == SHORTER {
+		ChangeDuration(a, -1)
+	}
+	if id == LONGER {
+		ChangeDuration(a, 1)
+	}
+	if id >= FPS && id < FPS + 3 {
+		a.player.fps = id - FPS
+	}
+}

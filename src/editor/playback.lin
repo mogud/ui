@@ -1,0 +1,110 @@
+//! 播放时钟、过渡动画和帧耗时采样。时间由宿主传入。
+
+import core.math
+import src.model
+
+internal struct FrameMetrics {
+	internal visible: Bool = false
+	internal frameUs: I64 = 0
+	internal actualFps: I64 = 0
+	internal samples: List[I64]
+}
+
+internal struct Playback {
+	internal playing: Bool = true
+	internal loop: Bool = true
+	internal speed: I64 = 2
+	internal fps: I64 = 2
+	internal position: F64 = 0.16
+	internal follow: Bool = false
+	offset: F64 = 0.0
+}
+
+fun Approach(from: F64, to: F64, dt: F64) -> F64 {
+	let d = to - from
+	if math.Abs(d) < 0.001 { return to }
+	from + d * math.Min(1.0, dt * 16.0)
+}
+
+internal fun FrameRate(a: ^Studio) -> I64 {
+	if a.player.fps == 0 { return 24 }
+	if a.player.fps == 1 { return 30 }
+	60
+}
+
+internal fun PreviewTime(a: ^Studio) -> F64 {
+	a.player.position + a.player.offset
+}
+
+fun Tick(a: ^Studio, layout: Layout, dt: F64) {
+	if a.tour.active {
+		AdvanceTour(a, layout, dt)
+	}
+	a.clock += dt
+	a.input.hoverTime += dt
+	a.noticeTime = math.Max(0.0, a.noticeTime - dt)
+	a.transition.fade = math.Max(0.0, a.transition.fade - dt * 3.3)
+	a.darkMix = Approach(a.darkMix, if a.dark { 1.0 } else { 0.0 }, dt)
+	a.panelSlide = Approach(a.panelSlide, a.tab as F64, dt)
+	let top = if a.tab == 0 { a.scene.particles } else { a.player.loop }
+	let bottom = if a.tab == 0 { a.grid } else { a.player.follow }
+	a.toggleA = Approach(a.toggleA, if top { 1.0 } else { 0.0 }, dt)
+	a.toggleB = Approach(a.toggleB, if bottom { 1.0 } else { 0.0 }, dt)
+	a.reveal = Approach(a.reveal, if a.dialog != 0 { 1.0 } else { 0.0 }, dt)
+	if a.dialog != 0 || a.input.down == SEEK { return }
+	if a.player.playing {
+		a.player.position += dt * model.Speed(a.player.speed) / a.scene.duration as F64
+		if a.player.position >= 1.0 {
+			if a.player.loop {
+				a.player.position = math.Fract(a.player.position)
+			} else {
+				a.player.position = 1.0
+				a.player.playing = false
+			}
+		}
+	}
+	var drift = 0.0
+	if a.player.follow && a.input.hot == STAGE {
+		drift = (a.input.x - layout.screen.Cx()) / layout.screen.w * 0.25
+	}
+	a.player.offset = Approach(a.player.offset, drift, dt)
+}
+
+internal fun FrameName(position: F64, seconds: I64) -> String {
+	let n = (position * seconds as F64) as I64
+	if n < 10 { return "00:0" + I64ToString(n) }
+	"00:" + I64ToString(n)
+}
+
+internal fun OutputWidth(size: I64) -> I64 {
+	if size == 0 { return 1280 }
+	if size == 1 { return 1920 }
+	3840
+}
+
+// 暂停后仅在淡入、悬停或文字光标还需要更新时请求重绘。
+internal fun Advance(a: ^Studio, layout: Layout, dt: F64) -> Bool {
+	let active = a.player.playing && a.dialog == 0 && a.input.down != SEEK || a.title.editing || a.noticeTime > 0.0 || a.transition.fade > 0.0
+	let moving = a.input.hoverTime < 0.85 || a.panelSlide != a.tab as F64 || a.dialog != 0 && a.reveal < 1.0
+	let oldA = a.toggleA
+	let oldB = a.toggleB
+	let tone = a.darkMix
+	let prev = a.player.offset
+	Tick(a, layout, dt)
+	return active || moving || prev != a.player.offset || oldA != a.toggleA || oldB != a.toggleB || tone != a.darkMix
+}
+
+internal const SAMPLE_COUNT: I64 = 76
+
+internal fun RecordPaint(a: ^Studio, micros: I64) {
+	a.metrics.frameUs = micros
+	if !a.metrics.visible { return }
+	if a.metrics.samples.Len() >= SAMPLE_COUNT {
+		for i in 1..SAMPLE_COUNT {
+			a.metrics.samples[i - 1] = a.metrics.samples[i]
+		}
+		a.metrics.samples[SAMPLE_COUNT - 1] = micros
+	} else {
+		a.metrics.samples.Push(micros)
+	}
+}

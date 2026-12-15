@@ -1,0 +1,104 @@
+//! 场景参数是一个可复制的值。编辑、历史记录、缩略图和导出使用同一份描述。
+
+import core.math
+
+internal const SCENES: I64 = 4
+internal const PALETTES: I64 = 6
+
+internal struct Scene {
+	internal kind: I64 = 0
+	internal palette: I64 = 0
+	internal mode: I64 = 0
+	internal amplitude: I64 = 65
+	internal density: I64 = 72
+	internal glow: I64 = 68
+	internal particles: Bool = true
+	internal seed: I64 = 0
+	internal duration: I64 = 12
+	internal reverse: Bool = false
+	internal motion: I64 = 65
+	internal ease: I64 = 0
+}
+
+internal fun Preset(kind: I64) -> Scene {
+	if kind == 1 {
+		return Scene{
+			kind: 1
+			palette: 1
+			amplitude: 54
+			density: 48
+			glow: 80
+			duration: 18
+		}
+	}
+	if kind == 2 {
+		return Scene{
+			kind: 2
+			palette: 2
+			amplitude: 70
+			density: 62
+			glow: 55
+			duration: 10
+		}
+	}
+	if kind == 3 {
+		return Scene{
+			kind: 3
+			palette: 3
+			amplitude: 62
+			density: 80
+			glow: 62
+			duration: 16
+		}
+	}
+	Scene{}
+}
+
+internal fun SceneName(kind: I64) -> String {
+	if kind == 1 { return "落日山海" }
+	if kind == 2 { return "潮汐引力" }
+	if kind == 3 { return "星云轨道" }
+	"极光丝带"
+}
+
+internal fun ModeName(mode: I64) -> String {
+	if mode == 1 { return "高亮霓虹" }
+	if mode == 2 { return "极简线稿" }
+	"柔光渐变"
+}
+
+internal fun EaseName(ease: I64) -> String {
+	if ease == 1 { return "缓入缓出" }
+	if ease == 2 { return "往返运动" }
+	"匀速运动"
+}
+
+internal fun Phase(s: Scene, position: F64) -> F64 {
+	var angle = math.TAU * position
+	if s.ease == 1 {
+		angle -= math.Sin(angle) * 0.8
+	}
+	if s.ease == 2 {
+		angle = math.PI * (1.0 - math.Cos(angle))
+	}
+	if s.reverse {
+		angle = -angle
+	}
+	angle + (s.seed % 997) as F64 * 0.017
+}
+
+internal fun Speed(index: I64) -> F64 {
+	if index == 0 { return 0.25 }
+	if index == 1 { return 0.5 }
+	if index == 3 { return 1.5 }
+	if index == 4 { return 2.0 }
+	1.0
+}
+
+internal fun SpeedName(index: I64) -> String {
+	if index == 0 { return "0.25×" }
+	if index == 1 { return "0.5×" }
+	if index == 3 { return "1.5×" }
+	if index == 4 { return "2×" }
+	"1×"
+}

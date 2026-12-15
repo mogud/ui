@@ -1,0 +1,68 @@
+//! 管理重绘节奏、资源重建和实际帧率统计。
+@file:Unsafe
+
+import core.math
+import std.time
+import src.editor
+import src.view
+
+fun DropTarget(host: ^Host) {
+	view.DropImages(host.images)
+	host.canvas.Dispose()
+	host.canvas = host.dev.EmptyCanvas()
+}
+
+fun PaintWindow(hwnd: I64, host: ^Host) {
+	if host.width < 1 || host.height < 1 || isIconic(hwnd) != 0 { return }
+	if !host.canvas.Valid() {
+		host.canvas.Dispose()
+		host.canvas = host.dev.WindowCanvas(hwnd, host.width, host.height)
+	}
+	if host.canvas.Valid() {
+		let started = time.NowNanos()
+		if view.DrawFrame(host.canvas, host.app, ClientLayout(host), host.images) {
+			host.failures = 0
+			host.frames += 1
+			host.count += 1
+			let now = time.NowNanos()
+			editor.RecordPaint(host.app, (now - started) / 1000)
+			let elapsed = now - host.interval
+			if elapsed >= 500000000 {
+				host.app.metrics.actualFps = (host.count * 1000000000 + elapsed / 2) / elapsed
+				host.count = 0
+				host.interval = now
+			}
+			return
+		}
+	}
+	// EndDraw 可能返回 D2DERR_RECREATE_TARGET。下次 WM_PAINT 再建立依赖设备的资源。
+	DropTarget(host)
+	host.failures += 1
+	if host.failures >= 3 {
+		Println("Direct2D 无法创建或更新窗口渲染目标")
+		postQuit(3)
+	} else {
+		_ = invalidate(hwnd, 0, 0)
+	}
+}
+
+fun Animate(hwnd: I64, host: ^Host) {
+	let now = time.NowNanos()
+	if host.busy || isIconic(hwnd) != 0 {
+		host.count = 0
+		host.interval = now
+		host.last = now
+		return
+	}
+	if now < host.next { return }
+	let a = host.app
+	let step = 1000000000 / editor.FrameRate(a)
+	host.next = math.MaxI64(host.next + step, now + step / 4)
+	let dt = math.Clamp((now - host.last) as F64 / 1000000000.0, 0.0, 0.2)
+	host.last = now
+	let redraw = editor.Advance(a, ClientLayout(host), dt)
+	if redraw || !host.idle {
+		_ = invalidate(hwnd, 0, 0)
+	}
+	host.idle = !redraw
+}

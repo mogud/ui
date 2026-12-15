@@ -1,0 +1,70 @@
+//! 场景编辑和撤销栈。一次连续拖动只记一条历史。
+
+import src.model
+
+internal struct SceneTransition {
+	internal previous: model.Scene
+	internal previousTime: F64 = 0.0
+	internal generation: I64 = 0
+	internal fade: F64 = 0.0
+}
+
+const HISTORY_LIMIT: I64 = 100
+
+struct History {
+	past: List[model.Scene]
+	future: List[model.Scene]
+	serial: I64 = 37
+}
+
+fun Transition(a: ^Studio) {
+	a.transition.previous = a.scene
+	a.transition.previousTime = PreviewTime(a)
+	a.transition.generation += 1
+	a.transition.fade = 1.0
+}
+
+fun Remember(a: ^Studio) {
+	if a.history.past.Len() >= HISTORY_LIMIT {
+		let kept: List[model.Scene] = []
+		for i in 1..a.history.past.Len() {
+			kept.Push(a.history.past[i])
+		}
+		a.history.past = kept
+	}
+	a.history.past.Push(a.scene)
+	a.history.future.Clear()
+}
+
+fun Restore(a: ^Studio, redo: Bool) {
+	if redo {
+		if a.history.future.Len() == 0 { return }
+		Transition(a)
+		a.history.past.Push(a.scene)
+		a.scene = a.history.future.Pop()
+	} else {
+		if a.history.past.Len() == 0 { return }
+		Transition(a)
+		a.history.future.Push(a.scene)
+		a.scene = a.history.past.Pop()
+	}
+}
+
+internal fun Choose(a: ^Studio, kind: I64) {
+	Transition(a)
+	Remember(a)
+	a.scene = model.Preset(kind)
+}
+
+fun Shuffle(a: ^Studio) {
+	Transition(a)
+	Remember(a)
+	a.history.serial = (a.history.serial * 48271 + 13) % 2147483647
+	let n = a.history.serial
+	a.scene.seed = n % 65521
+	a.scene.palette = (a.scene.palette + 1 + n % (model.PALETTES - 1)) % model.PALETTES
+	a.scene.amplitude = 27 + n / 11 % 64
+	a.scene.density = 24 + n / 257 % 75
+	a.scene.glow = 26 + n / 1831 % 74
+	a.scene.motion = 25 + n / 16381 % 70
+}

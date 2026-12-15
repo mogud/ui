@@ -1,0 +1,172 @@
+//! 自绘的弹出菜单、对话框、提示和焦点框。
+
+import core.math
+import src.editor
+import src.graphics as gfx
+import src.model
+
+fun Tip(id: I64, a: ^editor.Studio) -> String {
+	if id == editor.UNDO { return "撤销   Ctrl + Z" }
+	if id == editor.REDO { return "重做   Ctrl + Y" }
+	if id == editor.TITLE { return "重命名   F2" }
+	if id == editor.HELP { return "快捷键   F1" }
+	if id == editor.THEME {
+		return if a.dark { "切换浅色   D" } else { "切换深色   D" }
+	}
+	if id == editor.EXPORT { return "导出当前画面   Ctrl + E" }
+	if id == editor.EXPAND {
+		return if a.expanded { "退出专注模式   Esc" } else { "专注模式   F" }
+	}
+	if id == editor.PLAY {
+		return if a.player.playing { "暂停   空格" } else { "播放   空格" }
+	}
+	if id == editor.REPEAT {
+		return if a.player.loop { "关闭循环   L" } else { "开启循环   L" }
+	}
+	if id == editor.RESTART { return "回到起点   Home" }
+	if id == editor.RATE { return "播放速度" }
+	if id == editor.NEXT { return "下一个预设" }
+	if id == editor.PREV { return "上一个预设" }
+	if id == editor.GRID { return "网格仅在预览中显示   G" }
+	if id == editor.FOLLOW {
+		return "在画布上移动鼠标可改变动画相位"
+	}
+	if id >= editor.SWATCH && id < editor.SWATCH + model.PALETTES {
+		return model.PaletteName(id - editor.SWATCH)
+	}
+	""
+}
+
+def View {
+	fun Menu(self) {
+		let c = self.c
+		let a = self.a
+		let t = self.t
+		let r = self.l.Menu(a.menu)
+		c.Shadow(r, 11.0, 2.0)
+		c.Fill(r, 11.0, t.card)
+		c.Outline(r, 11.0, t.edge, 1.0, 1.0)
+		let count = if a.menu == editor.RATE { 5 } else { 3 }
+		for i in 0..count {
+			let item = self.l.Option(a.menu, i)
+			let selected = i == editor.MenuValue(a)
+			let over = a.input.hot == editor.OPTION + i || a.input.hot == 0 && a.input.keyFocus == editor.OPTION + i
+			if over {
+				c.Fill(item, 7.0, t.field)
+			}
+			let text = editor.MenuText(a.menu, i)
+			let color = if selected { t.accent } else { t.body }
+			c.Text(model.Rect(item.x + 12.0, item.y, item.w - 36.0, item.h), text, 14, 550, gfx.LEFT, color)
+			if selected {
+				c.Icon(CHECK_ICON, item.Right() - 17.0, item.Cy(), t.accent)
+			}
+		}
+	}
+
+	fun ExportOptions(self, d: model.Box) {
+		let c = self.c
+		let t = self.t
+		let a = self.a
+		c.Text(model.Rect(d.x + 28.0, d.y + 51.0, d.w - 56.0, 26.0), "仅保存当前画面，不包含辅助网格和控件。", 14, 400, gfx.LEFT, t.muted)
+		for i in 0..3 {
+			let r = self.l.ModalItem(editor.EXPORT, editor.SIZE + i)
+			let active = a.exportSize == i
+			if active || a.input.hot == editor.SIZE + i {
+				c.Fill(r, 9.0, if active { t.lilac } else { t.field })
+			}
+			c.Ring(r.x + 20.0, r.Cy(), 7.0, if active { t.accent } else { t.faint }, 1.5)
+			if active {
+				c.Dot(r.x + 20.0, r.Cy(), 4.0, t.accent, 1.0)
+			}
+			let label = if i == 0 {
+				"高清"
+			} else if i == 1 {
+				"全高清"
+			} else {
+				"4K 超高清"
+			}
+			c.Text(model.Rect(r.x + 41.0, r.y, 150.0, r.h), label, 15, 600, gfx.LEFT, t.ink)
+			let w = editor.OutputWidth(i)
+			let pixels = I64ToString(w) + " × " + I64ToString(w * 9 / 16)
+			c.Text(model.Rect(r.Right() - 183.0, r.y, 169.0, r.h), pixels, 14, 500, gfx.RIGHT, t.body)
+		}
+	}
+
+	fun Shortcuts(self, d: model.Box) {
+		let keys: List[String] = ["Space", "←  /  →", "1  –  4", "F  /  Esc", "G  /  L", "D  /  R", "Ctrl + Z  /  Y", "Ctrl + E", "F3"]
+		let names: List[String] = ["播放或暂停", "后退或前进 0.25 秒", "切换场景预设", "进入或退出专注模式", "辅助网格 / 循环播放", "切换主题 / 随机灵感", "撤销 / 重做参数调整", "导出当前帧", "显示或隐藏性能面板"]
+		for i in 0..keys.Len() {
+			let y = d.y + 68.0 + i as F64 * 35.0
+			let width = self.c.Measure(keys[i], 13, 600) + 20.0
+			self.c.Text(model.Rect(d.x + 28.0, y, 240.0, 28.0), names[i], 14, 500, gfx.LEFT, self.t.body)
+			let tag = model.Rect(d.Right() - 28.0 - width, y + 1.0, width, 26.0)
+			self.c.Fill(tag, 6.0, self.t.field)
+			self.c.Text(tag, keys[i], 13, 600, gfx.CENTER, self.t.body)
+		}
+	}
+
+	fun Dialog(self) {
+		let c = self.c
+		let a = self.a
+		let t = self.t
+		let l = self.l
+		let d = l.Dialog(a.dialog)
+		c.Tint(model.Rect(0.0, 0.0, l.w, l.h), 0.0, 0x08081c, 0.42 * a.reveal)
+		let zoom = 0.96 + a.reveal * 0.04
+		c.Transform(l.scale * zoom, l.scale * (1.0 - zoom) * d.Cx(), l.scale * (1.0 - zoom) * d.Cy())
+		c.Shadow(d, 20.0, 3.0)
+		c.Fill(d, 20.0, t.card)
+		let title = if a.dialog == editor.HELP { "键盘快捷键" } else { "导出 PNG" }
+		c.Text(model.Rect(d.x + 28.0, d.y + 16.0, d.w - 84.0, 42.0), title, 20, 650, gfx.LEFT, t.ink)
+		let close = l.ModalItem(a.dialog, editor.CLOSE_DIALOG)
+		self.Hover(editor.CLOSE_DIALOG, close)
+		c.Icon(editor.CLOSE_DIALOG, close.Cx(), close.Cy(), t.muted)
+		if a.dialog == editor.HELP {
+			self.Shortcuts(d)
+		} else {
+			self.ExportOptions(d)
+		}
+		let button = l.ModalItem(a.dialog, editor.CONFIRM)
+		c.Primary(button, a.input.hot == editor.CONFIRM, a.input.down == editor.CONFIRM)
+		c.Text(button, if a.dialog == editor.HELP { "知道了" } else { "选择保存位置…" }, 15, 600, gfx.CENTER, 0xffffff)
+		c.Transform(l.scale, 0.0, 0.0)
+	}
+
+	fun Overlay(self) {
+		let a = self.a
+		let c = self.c
+		let l = self.l
+		if a.menu != 0 {
+			self.Menu()
+		}
+		if a.dialog != 0 {
+			self.Dialog()
+		}
+		if a.input.keyFocus != 0 && a.menu == 0 && !a.title.editing && editor.Visible(a, a.input.keyFocus) {
+			let focus = editor.ControlBox(a, l, a.input.keyFocus)
+			c.Outline(focus.Inset(-2.0), 10.0, self.t.accent, 0.9, 2.0)
+		}
+		if a.dialog != 0 || a.menu != 0 || a.title.editing { return }
+		if a.noticeTime > 0.0 {
+			let w = c.Measure(a.notice, 14, 600) + 44.0
+			let delta = math.Max(0.0, a.noticeTime - 2.1) * 75.0
+			let r = model.Rect(l.screen.Cx() - w * 0.5, l.screen.Bottom() - 68.0 + delta, w, 40.0)
+			c.Tint(r, 12.0, 0x191927, 0.94)
+			c.Outline(r, 12.0, 0xffffff, 0.2, 1.0)
+			c.Text(r, a.notice, 14, 600, gfx.CENTER, 0xffffff)
+			return
+		}
+		if a.input.hot == 0 || a.input.down != 0 || a.input.hoverTime < 0.58 || !editor.Enabled(a, a.input.hot) {
+			return
+		}
+		let tip = Tip(a.input.hot, a)
+		if tip == "" { return }
+		let anchor = l.Item(a.input.hot)
+		let w = c.Measure(tip, 13, 500) + 24.0
+		let x = math.Clamp(anchor.Cx() - w * 0.5, 12.0, l.w - w - 12.0)
+		let y = if anchor.y < 65.0 { anchor.Bottom() + 8.0 } else { anchor.y - 39.0 }
+		let r = model.Rect(x, y, w, 31.0)
+		c.Fill(r, 7.0, 0x252639)
+		c.Text(r, tip, 13, 500, gfx.CENTER, 0xffffff)
+	}
+}

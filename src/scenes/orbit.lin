@@ -1,0 +1,63 @@
+//! 倾斜轨道上的椭圆环。把每个局部坐标系投影到画布上。
+
+import core.math
+import src.model
+
+fun Orbit(a: Art) {
+	let c = a.c
+	let p = a.p
+	let h = a.r.h
+	let t = a.t
+	let cx = a.r.Cx()
+	let cy = a.r.Cy()
+	a.Light(0.38, 0.6, 0.44, 0.62, p.b, 0.58)
+	a.Light(0.66, 0.35, 0.36, 0.45, p.d, 0.48)
+	a.Stars(1.0)
+	let grad = c.Linear(model.Rect(cx - h * 0.55, cy + h * 0.18, h * 1.1, -h * 0.36), p)
+	let ice = c.Linear(model.Rect(cx - h * 0.58, cy + h * 0.23, h * 1.16, -h * 0.46), model.FadeRamp(p, 0xffffff, 0.5))
+	let count = if a.tiny { 48 } else { 58 + a.s.density * 2 }
+	// 固定采样次序，运动跨过首尾时保持闭合。
+	for i in 0..count {
+		let u = i as F64 / count as F64
+		let v = math.TAU * u
+		let twist = 0.95 * math.Sin(v * 3.0 + t) * a.amp
+		let g = v - 0.37 + 0.26 * a.motion * math.Sin(t)
+		let d = math.Sin(v * 2.0 + t + 0.5)
+		let ca = math.Cos(-0.35)
+		let sa = math.Sin(-0.35)
+		let px = h * (0.41 + 0.085 * twist) * math.Cos(g)
+		let py = h * (0.18 + a.amp * 0.08) * math.Sin(g)
+		let x = cx + ca * px - sa * py
+		let y = cy + sa * px + ca * py
+		let radius = h * (0.1 + a.amp * 0.09 + 0.045 * d)
+		let angle = g - 0.35 + twist + a.motion * 0.32 * math.Cos(t)
+		let ux = math.Cos(angle) * radius
+		let uy = math.Sin(angle) * radius
+		let vx = -uy * (0.65 + 0.28 * d)
+		let vy = ux * (0.65 + 0.28 * d)
+		let k = 0.55228475
+		let path = c.Path(x + ux, y + uy)
+		path.Cubic(x + ux + k * vx, y + uy + k * vy, x + vx + k * ux, y + vy + k * uy, x + vx, y + vy)
+		path.Cubic(x + vx - k * ux, y + vy - k * uy, x - ux + k * vx, y - uy + k * vy, x - ux, y - uy)
+		path.Cubic(x - ux - k * vx, y - uy - k * vy, x - vx - k * ux, y - vy - k * uy, x - vx, y - vy)
+		path.Cubic(x - vx + k * ux, y - vy + k * uy, x + ux - k * vx, y + uy - k * vy, x + ux, y + uy)
+		let bright = i % 9 == 0
+		let brush = if bright { ice } else { grad }
+		let strength = 0.53 + 0.39 * math.Cos(v * 3.0 - t)
+		brush.Opacity((0.34 + strength * 0.56) * if bright { 1.0 } else { 0.8 })
+		let width = if a.s.mode == 1 {
+			1.85
+		} else if bright {
+			1.38
+		} else {
+			0.92
+		}
+		path.Finish(brush, math.Max(0.65, a.scale * width))
+		if i % 13 == 0 && a.s.mode != 2 {
+			let color = if x < cx { p.b } else { p.d }
+			c.Glow(x + ux, y + uy, radius, radius, color, 0.42 * a.glow)
+		}
+	}
+	ice.Dispose()
+	grad.Dispose()
+}

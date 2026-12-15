@@ -1,0 +1,57 @@
+//! 进度条与参数滑块共用同一套拖动、滚轮和按键调整。
+
+import core.math
+
+internal fun SlideValue(a: ^Studio, id: I64) -> I64 {
+	if id == AMOUNT { return a.scene.amplitude }
+	if id == DENSITY { return a.scene.density }
+	if id == GLOW { return a.scene.glow }
+	a.scene.motion
+}
+
+fun Slide(a: ^Studio, id: I64, value: I64) {
+	let n = math.ClampI64(value, 0, 100)
+	if n == SlideValue(a, id) { return }
+	if !a.input.dragEdit {
+		Remember(a)
+	}
+	a.input.dragEdit = a.input.down == id
+	if id == AMOUNT {
+		a.scene.amplitude = n
+	}
+	if id == DENSITY {
+		a.scene.density = n
+	}
+	if id == GLOW {
+		a.scene.glow = n
+	}
+	if id == MOVEMENT {
+		a.scene.motion = n
+	}
+}
+
+internal fun Slider(id: I64) -> Bool {
+	id == SEEK || id == MOVEMENT || id >= AMOUNT && id <= GLOW
+}
+
+fun Scrub(a: ^Studio, layout: Layout, id: I64, x: F64) {
+	let track = layout.Item(id)
+	let fraction = math.Clamp((x - track.x) / track.w, 0.0, 1.0)
+	if id == SEEK {
+		a.player.position = fraction
+		return
+	}
+	Slide(a, id, math.Round(fraction * 100.0) as I64)
+}
+
+internal fun Adjust(a: ^Studio, id: I64, delta: I64) {
+	if id == SEEK {
+		a.player.position = math.Clamp(a.player.position + delta as F64 * 0.25 / a.scene.duration as F64, 0.0, 1.0)
+	} else if Slider(id) {
+		Slide(a, id, SlideValue(a, id) + delta)
+	} else if id == SHORTER || id == LONGER {
+		ChangeDuration(a, delta)
+	} else if id == RATE {
+		a.player.speed = math.ClampI64(a.player.speed + delta, 0, 4)
+	}
+}

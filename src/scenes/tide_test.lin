@@ -1,0 +1,19 @@
+@file:When(BuildTarget.IS_TEST)
+
+import core.math
+import std.testing
+
+@Test
+fun WaveSampling(t: ^testing.Test) {
+	// 最高密度的一行有 130 个区间。旋转递推应与直接采样正弦、余弦一致。
+	for span in [8.2, 13.0, 15.0] {
+		let step = Rotate(span / 130.0)
+		var wave = Rotate(0.9)
+		for i in 0..131 {
+			let angle = 0.9 + span * i as F64 / 130.0
+			t.Assert(math.Abs(wave.sin - math.Sin(angle)) < 0.00001)
+			t.Assert(math.Abs(wave.cos - math.Cos(angle)) < 0.00001)
+			wave = wave.Step(step)
+		}
+	}
+}

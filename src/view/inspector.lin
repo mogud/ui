@@ -1,0 +1,122 @@
+//! 场景外观和动效参数面板。
+
+import src.editor
+import src.graphics as gfx
+import src.model
+
+def View {
+	fun LookPanel(self) {
+		let s = self.a.scene
+		let c = self.c
+		let t = self.t
+		let r = self.l.panel
+		let title = model.Rect(r.x + 24.0, r.y + 127.0, r.w - 48.0, 28.0)
+		c.Text(title, "色彩方案", 15, 500, gfx.LEFT, t.body)
+		c.Text(title, model.PaletteName(s.palette), 13, 500, gfx.RIGHT, t.muted)
+		for i in 0..model.PALETTES {
+			let area = self.l.Item(editor.SWATCH + i)
+			let active = s.palette == i
+			let hot = self.Hot(editor.SWATCH + i)
+			let radius = if hot { 17.4 } else { 16.0 }
+			let dot = model.Rect(area.Cx() - radius, area.Cy() - radius, radius * 2.0, radius * 2.0)
+			c.Shade(dot, radius, model.Palette(i), false)
+			if active {
+				c.Ring(area.Cx(), area.Cy(), 20.0, t.accent, 2.0)
+				c.Icon(CHECK_ICON, area.Cx(), area.Cy(), 0xffffff)
+			} else if hot {
+				c.Ring(area.Cx(), area.Cy(), 20.0, t.faint, 1.3)
+			}
+		}
+		self.SelectRow(editor.STYLE, "渲染风格", model.ModeName(s.mode))
+		self.SliderRow(editor.AMOUNT, "振幅")
+		self.SliderRow(editor.DENSITY, "细节密度")
+		self.SliderRow(editor.GLOW, "辉光强度")
+		self.Switch(editor.STARS, "星尘粒子", self.a.toggleA)
+		self.Switch(editor.GRID, "辅助网格", self.a.toggleB)
+	}
+
+	fun MotionPanel(self) {
+		let c = self.c
+		let t = self.t
+		let s = self.a.scene
+		let r = self.l.panel
+		let x = r.x + 24.0
+		let width = r.w - 48.0
+		c.Text(model.Rect(x, r.y + 127.0, width, 28.0), "播放方向", 15, 500, gfx.LEFT, t.body)
+		for id in editor.FORWARD..editor.REVERSE + 1 {
+			let item = self.l.Item(id)
+			let active = s.reverse == (id == editor.REVERSE)
+			c.Fill(item, 9.0, if active { t.lilac } else { t.card })
+			c.Outline(item, 9.0, if active || self.Hot(id) { t.accent } else { t.edge }, 1.0, 1.3)
+			c.Ring(item.Cx() - 24.0, item.Cy(), 6.7, if active { t.accent } else { t.faint }, 1.6)
+			if active {
+				c.Dot(item.Cx() - 24.0, item.Cy(), 3.7, t.accent, 1.0)
+			}
+			c.Text(model.Rect(item.Cx() - 7.0, item.y, 60.0, item.h), if id == editor.FORWARD { "正向" } else { "反向" }, 14, 600, gfx.LEFT, if active { t.accent } else { t.body })
+		}
+		self.SelectRow(editor.EASING, "缓动方式", model.EaseName(s.ease))
+		let sub = self.l.Item(editor.SHORTER)
+		c.Text(model.Rect(x, sub.y, width, sub.h), "单次时长", 15, 500, gfx.LEFT, t.body)
+		let stepper = model.Rect(sub.x, sub.y, 135.0, sub.h)
+		c.Outline(stepper, 8.0, t.edge, 1.0, 1.2)
+		self.Tool(editor.SHORTER, editor.SHORTER, false)
+		self.Tool(editor.LONGER, editor.LONGER, false)
+		c.Text(stepper, I64ToString(s.duration) + " s", 15, 600, gfx.CENTER, t.ink)
+		self.SliderRow(editor.MOVEMENT, "运动幅度")
+		let fps = self.l.Item(editor.FPS)
+		c.Text(model.Rect(x, fps.y, width, fps.h), "目标帧率", 15, 500, gfx.LEFT, t.body)
+		c.Fill(model.Rect(fps.x, fps.y, 165.0, fps.h), 8.0, t.field)
+		for i in 0..3 {
+			let part = self.l.Item(editor.FPS + i)
+			let active = self.a.player.fps == i
+			if active {
+				c.Fill(part.Inset(3.0), 6.0, t.card)
+			}
+			let label = if i == 0 {
+				"24"
+			} else if i == 1 {
+				"30"
+			} else {
+				"60"
+			}
+			c.Text(part, label, 14, 600, gfx.CENTER, if active || self.Hot(editor.FPS + i) { t.accent } else { t.muted })
+		}
+		self.Switch(editor.LOOPING, "循环播放", self.a.toggleA)
+		self.Switch(editor.FOLLOW, "跟随指针", self.a.toggleB)
+	}
+
+	fun Inspector(self) {
+		let c = self.c
+		let t = self.t
+		let a = self.a
+		let p = self.l.panel
+		self.Card(p)
+		c.Icon(KNOBS, p.x + 34.0, p.y + 33.0, t.body)
+		c.Text(model.Rect(p.x + 54.0, p.y + 13.0, 146.0, 40.0), "参数调节", 18, 650, gfx.LEFT, t.ink)
+		let reset = self.l.Item(editor.RESET)
+		self.Hover(editor.RESET, reset)
+		c.Icon(editor.RESET, reset.x + 16.0, reset.Cy(), t.muted)
+		c.Text(model.Rect(reset.x + 31.0, reset.y, 40.0, reset.h), "重置", 14, 500, gfx.LEFT, t.muted)
+		let tab = self.l.Item(editor.LOOK)
+		c.Fill(model.Rect(tab.x, tab.y, 2.0 * tab.w, tab.h), 11.0, t.field)
+		let thumb = model.Rect(tab.x + 3.5 + a.panelSlide * tab.w, tab.y + 3.5, tab.w - 7.0, tab.h - 7.0)
+		c.Shadow(thumb, 8.0, 0.45)
+		c.Fill(thumb, 8.0, t.card)
+		for id in editor.LOOK..editor.MOTION + 1 {
+			let active = id - editor.LOOK == a.tab
+			let label = if id == editor.LOOK { "外观" } else { "动效" }
+			c.Text(self.l.Item(id), label, 15, if active { 650 } else { 500 }, gfx.CENTER, if active || self.Hot(id) { t.accent } else { t.muted })
+		}
+		if a.tab == 0 {
+			self.LookPanel()
+		} else {
+			self.MotionPanel()
+		}
+		c.Fill(model.Rect(tab.x, p.y + 518.0, p.w - 48.0, 1.0), 0.0, t.edge)
+		let dice = self.l.Item(editor.RANDOM)
+		let hot = self.Hot(editor.RANDOM)
+		c.Fill(dice, 10.0, if hot { model.Mix(t.lilac, t.accent, 0.14) } else { t.lilac })
+		c.Icon(editor.RANDOM, dice.Cx() - 39.0, dice.Cy(), t.accent)
+		c.Text(model.Rect(dice.Cx() - 19.0, dice.y, 95.0, dice.h), "随机灵感", 15, 600, gfx.LEFT, t.accent)
+	}
+}

@@ -1,0 +1,136 @@
+//! 由客户区计算唯一的逻辑坐标系。窗口层只负责换算物理像素。
+
+import core.math
+import src.model
+
+internal struct Layout {
+	internal scale: F64
+	internal w: F64
+	internal h: F64
+	internal area: model.Box
+	internal panel: model.Box
+	internal screen: model.Box
+	internal player: model.Box
+}
+
+fun Fit16x9(r: model.Box) -> model.Box {
+	let w = math.Min(r.w, r.h * 16.0 / 9.0)
+	let h = w * 9.0 / 16.0
+	model.Rect(r.Cx() - w * 0.5, r.Cy() - h * 0.5, w, h)
+}
+
+internal fun LayoutFor(width: I64, height: I64, focus: Bool) -> Layout {
+	let scale = math.Max(0.01, math.Min(width as F64 / 1280.0, height as F64 / 822.0))
+	let w = width as F64 / scale
+	let h = height as F64 / scale
+	let panelW = math.Min(392.0, 338.0 + (w - 1280.0) * 0.33)
+	let span = 862.0 + 24.0 + panelW
+	let x = (w - span) * 0.5
+	let y = 94.0 + (h - 822.0) * 0.5
+	let area = model.Rect(x, y, 862.0, 702.0)
+	let panel = model.Rect(x + 886.0, y, panelW, 702.0)
+	let screen = if focus { Fit16x9(model.Rect(0.0, 0.0, w, h)) } else { model.Rect(x, y, 862.0, 484.875) }
+	let player = if focus { model.Rect((w - 862.0) * 0.5, h - 88.0, 862.0, 64.0) } else { model.Rect(x, screen.Bottom(), 862.0, 64.0) }
+	Layout{
+		scale: scale
+		w: w
+		h: h
+		area: area
+		panel: panel
+		screen: screen
+		player: player
+	}
+}
+
+def Layout {
+	internal fun Dialog(self, id: I64) -> model.Box {
+		let height = if id == HELP { 471.0 } else { 344.0 }
+		model.Rect(self.w * 0.5 - 231.0, (self.h - height) * 0.5, 462.0, height)
+	}
+
+	internal fun Item(self, id: I64) -> model.Box {
+		let w = self.w
+		let d = self.player
+		let a = self.area
+		if id == TITLE { return model.Rect(175.0, 15.0, 222.0, 38.0) }
+		if id >= UNDO && id <= THEME {
+			let offset = if id >= HELP { 15.0 } else { 0.0 }
+			return model.Rect(w - 473.0 + (id - UNDO) as F64 * 39.0 + offset, 16.0, 36.0, 36.0)
+		}
+		if id == EXPORT { return model.Rect(w - 286.0, 14.0, 116.0, 40.0) }
+		if id >= MINIMIZE && id <= QUIT {
+			return model.Rect(w - 141.0 + (id - MINIMIZE) as F64 * 47.0, 0.0, 47.0, 68.0)
+		}
+		if id == EXPAND {
+			return model.Rect(self.screen.Right() - 56.0, self.screen.y + 18.0, 38.0, 38.0)
+		}
+		if id == STAGE { return self.screen }
+		if id == PLAY { return model.Rect(d.x + 17.0, d.y + 12.0, 40.0, 40.0) }
+		if id == RESTART { return model.Rect(d.x + 64.0, d.y + 14.0, 34.0, 36.0) }
+		if id == SEEK { return model.Rect(d.x + 166.0, d.y + 14.0, d.w - 358.0, 36.0) }
+		if id == RATE { return model.Rect(d.Right() - 129.0, d.y + 15.0, 70.0, 34.0) }
+		if id == REPEAT { return model.Rect(d.Right() - 51.0, d.y + 14.0, 36.0, 36.0) }
+		if id == PREV || id == NEXT {
+			let right = if id == PREV { 66.0 } else { 30.0 }
+			return model.Rect(a.Right() - right, a.y + 564.0, 30.0, 30.0)
+		}
+		if id >= THUMB && id < THUMB + model.SCENES {
+			return model.Rect(a.x + (id - THUMB) as F64 * 219.0, a.y + 608.0, 205.0, 94.0)
+		}
+		let x = self.panel.x + 24.0
+		let y = self.panel.y
+		let span = self.panel.w - 48.0
+		let right = x + span
+		if id == RESET { return model.Rect(right - 68.0, y + 15.0, 72.0, 34.0) }
+		if id == LOOK || id == MOTION {
+			return model.Rect(x + (id - LOOK) as F64 * span * 0.5, y + 65.0, span * 0.5, 42.0)
+		}
+		if id >= SWATCH && id < SWATCH + model.PALETTES {
+			return model.Rect(x - 2.0 + (span - 38.0) * (id - SWATCH) as F64 / 5.0, y + 165.0, 42.0, 42.0)
+		}
+		if id == STYLE || id == EASING { return model.Rect(x, y + 253.0, span, 42.0) }
+		if id >= AMOUNT && id <= GLOW {
+			return model.Rect(x, y + 342.0 + (id - AMOUNT) as F64 * 69.0, span, 27.0)
+		}
+		if id == STARS || id == LOOPING { return model.Rect(x, y + 529.0, span, 41.0) }
+		if id == GRID || id == FOLLOW { return model.Rect(x, y + 573.0, span, 41.0) }
+		if id == RANDOM { return model.Rect(x, y + 635.0, span, 44.0) }
+		if id == FORWARD || id == REVERSE {
+			return model.Rect(x + (id - FORWARD) as F64 * (span + 10.0) * 0.5, y + 165.0, (span - 10.0) * 0.5, 42.0)
+		}
+		if id == SHORTER { return model.Rect(right - 135.0, y + 316.0, 38.0, 36.0) }
+		if id == LONGER { return model.Rect(right - 38.0, y + 316.0, 38.0, 36.0) }
+		if id == MOVEMENT { return model.Rect(x, y + 399.0, span, 27.0) }
+		if id >= FPS && id < FPS + 3 {
+			return model.Rect(right - 165.0 + (id - FPS) as F64 * 55.0, y + 456.0, 55.0, 36.0)
+		}
+		model.Rect(0.0, 0.0, 0.0, 0.0)
+	}
+
+	internal fun Menu(self, id: I64) -> model.Box {
+		let owner = self.Item(id)
+		if id == RATE {
+			return model.Rect(owner.Right() - 115.0, owner.y - 206.0, 115.0, 198.0)
+		}
+		model.Rect(owner.x, owner.Bottom() + 6.0, owner.w, 124.0)
+	}
+
+	internal fun Option(self, menu: I64, index: I64) -> model.Box {
+		let m = self.Menu(menu)
+		model.Rect(m.x + 6.0, m.y + 6.0 + index as F64 * 37.0, m.w - 12.0, 37.0)
+	}
+
+	internal fun ModalItem(self, dialog: I64, id: I64) -> model.Box {
+		let d = self.Dialog(dialog)
+		if id == CLOSE_DIALOG {
+			return model.Rect(d.Right() - 56.0, d.y + 19.0, 36.0, 36.0)
+		}
+		if id == CONFIRM {
+			return model.Rect(d.x + 28.0, d.Bottom() - 70.0, d.w - 56.0, 44.0)
+		}
+		if id >= SIZE && id < SIZE + 3 && dialog == EXPORT {
+			return model.Rect(d.x + 28.0, d.y + 93.0 + (id - SIZE) as F64 * 49.0, d.w - 56.0, 44.0)
+		}
+		model.Rect(0.0, 0.0, 0.0, 0.0)
+	}
+}

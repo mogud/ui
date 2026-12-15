@@ -1,0 +1,169 @@
+@file:When(BuildTarget.IS_TEST)
+
+import core.math
+import std.testing
+
+@Test
+fun SharedLayout(t: ^testing.Test) {
+	let a = NewStudio()
+	for w in [880, 960, 1280, 1920] {
+		let l = LayoutFor(w, 820, false)
+		t.Assert(l.screen.Right() < l.panel.x)
+		t.Assert(l.area.Bottom() <= l.h)
+		for tab in [LOOK, MOTION] {
+			Activate(a, tab)
+			for id in 1..CONTROL_LIMIT {
+				if Visible(a, id) {
+					let r = l.Item(id)
+					t.Equal(Hit(a, l, r.Cx(), r.Cy()), id)
+				}
+			}
+		}
+	}
+}
+
+@Test
+fun DragOnceUndoOnce(t: ^testing.Test) {
+	let a = NewStudio()
+	let l = LayoutFor(1280, 822, false)
+	let track = l.Item(AMOUNT)
+	Press(a, l, track.x, track.Cy())
+	Move(a, l, track.Cx(), track.Cy())
+	t.Equal(a.scene.amplitude, 50)
+	Lift(a, l, track.Right() + 80.0, track.Cy())
+	t.Equal(a.scene.amplitude, 100)
+	t.Equal(a.history.past.Len(), 1)
+	Activate(a, UNDO)
+	t.Equal(a.scene.amplitude, 65)
+	Activate(a, REDO)
+	t.Equal(a.scene.amplitude, 100)
+	Activate(a, UNDO)
+	Activate(a, SWATCH + 4)
+	t.Equal(a.history.future.Len(), 0)
+	t.Equal(a.scene.palette, 4)
+}
+
+@Test
+fun PlaybackAndMenus(t: ^testing.Test) {
+	let a = NewStudio()
+	let l = LayoutFor(1280, 822, false)
+	a.player.position = 0.95
+	Tick(a, l, 1.2)
+	t.Assert(math.Abs(a.player.position - 0.05) < 0.0001)
+	a.player.loop = false
+	a.player.position = 0.95
+	Tick(a, l, 1.2)
+	t.Equal(a.player.position, 1.0)
+	t.Assert(!a.player.playing)
+	Activate(a, PLAY)
+	t.Equal(a.player.position, 0.0)
+	Activate(a, RATE)
+	let r = l.Option(RATE, 4)
+	Press(a, l, r.Cx(), r.Cy())
+	Lift(a, l, r.Cx(), r.Cy())
+	t.Equal(a.player.speed, 4)
+	t.Equal(a.menu, 0)
+	Activate(a, EXPORT)
+	Tick(a, l, 0.4)
+	t.Equal(a.player.position, 0.0)
+	t.Equal(Hit(a, l, l.Item(PLAY).Cx(), l.Item(PLAY).Cy()), 0)
+	Key(a, 27, false, false)
+	t.Equal(a.dialog, 0)
+}
+
+@Test
+fun UnicodeTitle(t: ^testing.Test) {
+	let a = NewStudio()
+	Activate(a, TITLE)
+	InsertTitle(a, 0x6797)
+	InsertTitle(a, 0xd83c)
+	InsertTitle(a, 0xdf19)
+	InsertTitle(a, 0x0041)
+	t.Equal(a.title.draft, "林🌙A")
+	Key(a, 37, false, false)
+	Key(a, 8, false, false)
+	Key(a, 13, false, false)
+	t.Equal(a.title.value, "林A")
+	Activate(a, TITLE)
+	InsertTitle(a, 0x0058)
+	Key(a, 27, false, false)
+	t.Equal(a.title.value, "林A")
+}
+
+@Test
+fun KeyboardAndDialogs(t: ^testing.Test) {
+	let a = NewStudio()
+	Key(a, 9, false, false)
+	t.Equal(a.input.keyFocus, TITLE)
+	Key(a, 9, false, false)
+	t.Equal(a.input.keyFocus, HELP)
+	Key(a, 9, false, true)
+	t.Equal(a.input.keyFocus, TITLE)
+	Activate(a, STYLE)
+	Key(a, 38, false, false)
+	t.Equal(a.input.keyFocus, OPTION + 2)
+	Key(a, 13, false, false)
+	t.Equal(a.scene.mode, 2)
+	t.Equal(a.menu, 0)
+	a.input.keyFocus = AMOUNT
+	Key(a, 39, false, true)
+	t.Equal(a.scene.amplitude, 75)
+	Key(a, 90, true, false)
+	t.Equal(a.scene.amplitude, 65)
+	Key(a, 90, true, true)
+	t.Equal(a.scene.amplitude, 75)
+	Key(a, 69, true, false)
+	t.Equal(a.dialog, EXPORT)
+	Key(a, 40, false, false)
+	t.Equal(OutputWidth(a.exportSize), 3840)
+	Key(a, 13, false, false)
+	t.Equal(a.request, EXPORT)
+	t.Equal(a.dialog, 0)
+}
+
+@Test
+fun TourAndTakeOver(t: ^testing.Test) {
+	let a = NewStudio()
+	let l = LayoutFor(1280, 822, false)
+	a.tour.active = true
+	var scenes = 0
+	for _ in 0..541 {
+		scenes = scenes | 1 << a.scene.kind
+		Tick(a, l, 1.0 / 30.0)
+		t.Assert(a.player.position >= 0.0 && a.player.position < 1.0)
+	}
+	t.Equal(scenes, 15)
+	t.Equal(a.scene.kind, 0)
+	t.Equal(a.tab, 0)
+	t.Assert(!a.dark && a.tour.elapsed < 0.04)
+	t.Equal(a.history.past.Len(), 0)
+	for _ in 0..75 {
+		Tick(a, l, 1.0 / 30.0)
+	}
+	t.Assert(a.input.dragEdit && a.scene.amplitude < 65)
+	Key(a, 27, false, false)
+	t.Assert(!a.tour.active && !a.input.dragEdit && a.player.playing)
+	let amplitude = a.scene.amplitude
+	Slide(a, AMOUNT, 95)
+	Activate(a, UNDO)
+	t.Equal(a.scene.amplitude, amplitude)
+	Tick(a, l, 2.0)
+	t.Equal(a.scene.kind, 0)
+}
+
+@Test
+fun PauseAndResume(t: ^testing.Test) {
+	let a = NewStudio()
+	let l = LayoutFor(1280, 822, false)
+	Activate(a, PLAY)
+	let position = a.player.position
+	_ = Advance(a, l, 1.0)
+	t.Assert(!Advance(a, l, 0.1))
+	Activate(a, THEME)
+	t.Assert(Advance(a, l, 0.02))
+	t.Assert(a.darkMix > 0.0 && a.darkMix < 1.0)
+	t.Equal(a.player.position, position)
+	Activate(a, PLAY)
+	t.Assert(Advance(a, l, 0.1))
+	t.Assert(a.player.position > position)
+}

@@ -1,0 +1,51 @@
+//! 编辑器会话。场景值可撤销，窗口、焦点与播放状态独立于历史记录。
+
+import src.model
+
+internal struct Studio {
+	internal scene: model.Scene
+	history: History
+	internal title: ProjectTitle = ProjectTitle{}
+	internal player: Playback = Playback{}
+	internal tour: Tour = Tour{}
+	internal metrics: FrameMetrics
+	internal input: InputState = InputState{}
+	internal transition: SceneTransition
+
+	internal expanded: Bool = false
+	internal maximized: Bool = false
+	internal dark: Bool = false
+	internal darkMix: F64 = 0.0
+	internal grid: Bool = false
+	internal tab: I64 = 0
+	internal panelSlide: F64 = 0.0
+	internal toggleA: F64 = 1.0
+	internal toggleB: F64 = 0.0
+
+	internal menu: I64 = 0
+	internal dialog: I64 = 0
+	internal reveal: F64 = 0.0
+	internal exportSize: I64 = 1
+	internal request: I64 = 0
+	internal notice: String = ""
+	internal noticeTime: F64 = 0.0
+	internal clock: F64 = 0.0
+}
+
+internal fun NewStudio() -> ^Studio {
+	let past: List[model.Scene] = []
+	let future: List[model.Scene] = []
+	let samples: List[I64] = []
+	let initial = model.Preset(0)
+	box Studio{
+		scene: initial
+		history: History{ past: past; future: future }
+		transition: SceneTransition{ previous: initial }
+		metrics: FrameMetrics{ samples: samples }
+	}
+}
+
+internal fun Notify(a: ^Studio, text: String) {
+	a.notice = text
+	a.noticeTime = 2.3
+}

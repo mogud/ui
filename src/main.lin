@@ -1,8 +1,35 @@
-pub fun Greet(who: String) -> String {
-	"hello, " + who
+//! Luma · 纯 Lin 的 Windows Direct UI 示例。
+
+import std.os
+import src.graphics as gfx
+import src.view
+import src.windows
+
+fun Usage() {
+	Println("Luma · Lin Direct UI")
+	Println("ui.exe [--demo | --smoke | --snapshot <file.png> [motion|menu|export|help]]")
 }
 
 pub fun Main() -> I64 {
-	Println(Greet("ui"))
-	0
+	let args = os.Args()
+	if args.Len() > 1 && args[1] == "--help" {
+		Usage()
+		return 0
+	}
+	let dev = gfx.OpenDevice()
+	defer dev.Dispose()
+	if !dev.Ready() {
+		Println("无法初始化 COM、Direct2D 或 DirectWrite")
+		return 1
+	}
+
+	if args.Len() == 1 { return windows.Run(dev, .Interactive) }
+	if args[1] == "--smoke" { return windows.Run(dev, .Smoke) }
+	if args[1] == "--demo" { return windows.Run(dev, .Demo) }
+	if args[1] == "--snapshot" && args.Len() >= 3 {
+		let variant = if args.Len() > 3 { args[3] } else { "" }
+		return view.Snapshot(dev, args[2], variant)
+	}
+	Usage()
+	2
 }

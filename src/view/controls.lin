@@ -1,0 +1,152 @@
+//! 基础控件与绘图扩展。所有绘制坐标来自布局或父控件。
+
+import src.editor
+import src.graphics as gfx
+import src.model
+
+def gfx.Canvas {
+	fun Shadow(self, r: model.Box, radius: F64, power: F64) {
+		for i in 0..5 {
+			let n = (5 - i) as F64
+			let spread = n * 1.4
+			self.Tint(model.Rect(r.x - spread, r.y + n * 0.7 - spread, r.w + 2.0 * spread, r.h + 2.0 * spread), radius + spread, 0x17143c, power * (0.009 + 0.003 * i as F64))
+		}
+	}
+
+	// 裁掉矩形画布的外角，避免为每个运动帧分配一个几何蒙版。
+
+	fun Corners(self, r: model.Box, radius: F64, rgb: I64, topOnly: Bool) {
+		let count = if topOnly { 2 } else { 4 }
+		for i in 0..count {
+			let x = if i % 2 == 0 { r.x } else { r.Right() }
+			let y = if i < 2 { r.y } else { r.Bottom() }
+			let u = if i % 2 == 0 { 1.0 } else { -1.0 }
+			let v = if i < 2 { 1.0 } else { -1.0 }
+			let k = radius * 0.44771525
+			let p = self.Path(x - u, y - v)
+			p.To(x + u * radius, y - v)
+			p.To(x + u * radius, y)
+			p.Cubic(x + u * k, y, x, y + v * k, x, y + v * radius)
+			p.To(x - u, y + v * radius)
+			p.Finish(self.Solid(rgb, 1.0), 0.0)
+		}
+	}
+
+	fun Logo(self, x: F64, y: F64) {
+		let brush = self.Linear(model.Rect(x + 1.0, y, 33.0, 35.0), model.Ramp{
+			a: 0x27caf6
+			b: 0x488bff
+			c: 0x6754fc
+			d: 0x954df1
+			e: 0xe44fa9
+		})
+		for i in 0..3 {
+			let u = x + i as F64 * 1.4
+			let v = y + i as F64 * 9.2
+			let p = self.Path(u, v + 10.5)
+			p.Cubic(u + 7.0, v + 8.0, u + 10.5, v - 2.0, u + 18.6, v + 0.8)
+			p.Cubic(u + 24.0, v + 2.9, u + 26.5, v + 8.8, u + 33.0, v + 5.0)
+			p.Cubic(u + 28.0, v + 13.8, u + 23.0, v + 15.2, u + 16.7, v + 10.0)
+			p.Cubic(u + 9.4, v + 3.9, u + 5.5, v + 15.3, u, v + 10.5)
+			p.Finish(brush, 0.0)
+		}
+		brush.Dispose()
+	}
+
+	fun Primary(self, r: model.Box, hot: Bool, pressed: Bool) {
+		self.Shadow(r, 10.0, 0.65)
+		let col = if pressed {
+			0x5140c7
+		} else if hot {
+			0x7763ff
+		} else {
+			0x6652ee
+		}
+		self.Shade(r, 10.0, model.Blend(col, model.Mix(col, 0x944be7, 0.32)), false)
+	}
+}
+
+def View {
+	fun Card(self, r: model.Box) {
+		self.c.Shadow(r, 18.0, 0.44)
+		self.c.Fill(r, 18.0, self.t.card)
+		self.c.Outline(r, 18.0, self.t.edge, 0.86, 1.0)
+	}
+
+	fun Hot(self, id: I64) -> Bool {
+		self.a.input.hot == id && editor.Enabled(self.a, id)
+	}
+
+	fun Hover(self, id: I64, r: model.Box) {
+		if self.Hot(id) {
+			self.c.Fill(r, 8.0, if self.a.input.down == id { self.t.track } else { self.t.field })
+		}
+	}
+
+	fun Tool(self, id: I64, glyph: I64, active: Bool) {
+		let r = self.l.Item(id)
+		if active {
+			self.c.Fill(r, 9.0, self.t.lilac)
+		} else {
+			self.Hover(id, r)
+		}
+		let color = if !editor.Enabled(self.a, id) {
+			self.t.faint
+		} else if active || self.Hot(id) {
+			self.t.accent
+		} else {
+			self.t.body
+		}
+		self.c.Icon(glyph, r.Cx(), r.Cy(), color)
+	}
+
+	fun Switch(self, id: I64, label: String, progress: F64) {
+		let r = self.l.Item(id)
+		let c = self.c
+		let t = self.t
+		self.Hover(id, model.Rect(r.x - 9.0, r.y, r.w + 18.0, r.h))
+		c.Text(r, label, 15, 500, gfx.LEFT, t.body)
+		let track = model.Rect(r.Right() - 40.0, r.Cy() - 11.0, 40.0, 22.0)
+		let off = model.Mix(t.faint, t.field, 0.32)
+		c.Fill(track, 11.0, model.Mix(off, 0x6954ee, progress))
+		c.Dot(track.x + 11.0 + progress * 18.0, r.Cy() + 0.9, 8.7, 0x101335, 0.13)
+		c.Dot(track.x + 11.0 + progress * 18.0, r.Cy(), 8.1, 0xffffff, 1.0)
+	}
+
+	fun SliderRow(self, id: I64, label: String) {
+		let r = self.l.Item(id)
+		let c = self.c
+		let t = self.t
+		let a = self.a
+		let n = editor.SlideValue(a, id)
+		let name = model.Rect(r.x, r.y - 27.0, r.w, 25.0)
+		let hot = a.input.hot == id || a.input.down == id
+		c.Text(name, label, 15, 500, gfx.LEFT, t.body)
+		let field = model.Rect(r.Right() - 52.0, name.y, 52.0, 25.0)
+		c.Fill(field, 6.0, if hot { t.lilac } else { t.field })
+		c.Text(field, I64ToString(n) + "%", 13, 600, gfx.CENTER, if hot { t.accent } else { t.body })
+		let y = r.Cy() + 1.5
+		let x = r.x + r.w * n as F64 * 0.01
+		c.Fill(model.Rect(r.x, y - 2.5, r.w, 5.0), 2.5, t.track)
+		c.Fill(model.Rect(r.x, y - 2.5, x - r.x, 5.0), 2.5, t.accent)
+		if hot {
+			c.Dot(x, y, 14.0, t.accent, 0.12)
+		}
+		c.Dot(x, y + 1.5, 8.8, 0x101035, 0.12)
+		c.Dot(x, y, if hot { 9.0 } else { 8.0 }, t.accent, 1.0)
+		c.Dot(x, y, if hot { 6.2 } else { 5.5 }, 0xffffff, 1.0)
+	}
+
+	fun SelectRow(self, id: I64, label: String, value: String) {
+		let r = self.l.Item(id)
+		let c = self.c
+		let t = self.t
+		let hot = self.Hot(id) || self.a.menu == id
+		c.Text(model.Rect(r.x, r.y - 33.0, r.w, 26.0), label, 15, 500, gfx.LEFT, t.body)
+		c.Fill(r, 9.0, t.card)
+		c.Outline(r, 9.0, if hot { t.accent } else { model.Mix(t.edge, t.muted, 0.1) }, 1.0, 1.2)
+		c.Icon(WAVE_ICON, r.x + 22.0, r.Cy(), t.accent)
+		c.Text(model.Rect(r.x + 42.0, r.y, r.w - 80.0, r.h), value, 14, 500, gfx.LEFT, t.ink)
+		c.Icon(CHEVRON, r.Right() - 21.0, r.Cy(), if hot { t.accent } else { t.muted })
+	}
+}

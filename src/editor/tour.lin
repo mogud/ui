@@ -1,0 +1,99 @@
+//! 自动演示复用用户操作。用户接管后清除演示期间产生的撤销记录。
+
+import core.math
+import src.model
+
+internal struct Tour {
+	internal active: Bool = false
+	elapsed: F64 = 0.0
+	internal cue: I64 = 0
+	internal cueTime: F64 = 0.0
+}
+
+const TOUR_SECONDS: F64 = 18.0
+
+internal fun TourTag() -> model.Box {
+	model.Rect(340.0, 18.0, 175.0, 32.0)
+}
+
+internal fun TakeOver(a: ^Studio) {
+	if !a.tour.active { return }
+	a.tour.active = false
+	a.input.dragEdit = false
+	a.tour.cueTime = 0.0
+	a.history.past.Clear()
+	a.history.future.Clear()
+}
+
+fun Cue(a: ^Studio, id: I64) {
+	a.tour.cue = id
+	a.tour.cueTime = 0.72
+	Activate(a, id)
+}
+
+fun Sweep(a: ^Studio, layout: Layout, id: I64, fraction: F64, lo: F64, amount: F64) {
+	let r = layout.Item(id)
+	let x = r.x + r.w * (lo + amount * math.Sin(fraction * math.PI))
+	Scrub(a, layout, id, x)
+	a.input.dragEdit = true
+	a.tour.cue = id
+	a.tour.cueTime = 0.54
+}
+
+fun AdvanceTour(a: ^Studio, layout: Layout, dt: F64) {
+	let old = a.tour.elapsed
+	let t = old + dt
+	a.tour.elapsed = t
+	a.tour.cueTime = math.Max(0.0, a.tour.cueTime - dt)
+	if t >= 1.8 && t < 3.6 {
+		Sweep(a, layout, AMOUNT, (t - 1.8) / 1.8, 0.65, -0.39)
+	}
+	if old < 3.6 && t >= 3.6 {
+		a.scene.amplitude = 65
+		a.input.dragEdit = false
+	}
+	if old < 4.0 && t >= 4.0 {
+		Cue(a, THUMB + 1)
+	}
+	if old < 5.2 && t >= 5.2 {
+		Cue(a, MOTION)
+	}
+	if old < 6.4 && t >= 6.4 {
+		Cue(a, LONGER)
+	}
+	if old < 7.3 && t >= 7.3 {
+		Cue(a, THEME)
+	}
+	if old < 8.3 && t >= 8.3 {
+		Cue(a, THUMB + 2)
+	}
+	if old < 9.5 && t >= 9.5 {
+		Cue(a, LOOK)
+	}
+	if old < 10.4 && t >= 10.4 {
+		Cue(a, SWATCH + 4)
+	}
+	if old < 12.0 && t >= 12.0 {
+		Cue(a, THUMB + 3)
+	}
+	if t >= 13.2 && t < 14.9 {
+		Sweep(a, layout, DENSITY, (t - 13.2) / 1.7, 0.80, -0.48)
+	}
+	if old < 14.9 && t >= 14.9 {
+		a.scene.density = 80
+		a.input.dragEdit = false
+	}
+	if old < 15.3 && t >= 15.3 {
+		Cue(a, THEME)
+	}
+	if old < 16.5 && t >= 16.5 {
+		Cue(a, THUMB)
+		a.player.position = 0.16 - (TOUR_SECONDS - t + dt) / 12.0
+	}
+	if t >= TOUR_SECONDS {
+		a.tour.elapsed = t - TOUR_SECONDS
+		a.player.position = 0.16 + (a.tour.elapsed - dt) / 12.0
+		a.history.past.Clear()
+		a.history.future.Clear()
+	}
+}

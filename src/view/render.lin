@@ -1,0 +1,47 @@
+//! 窗口和离屏快照共享同一次绘制流程。按背景、内容、浮层的顺序合成。
+
+import src.editor
+import src.graphics as gfx
+import src.model
+
+struct View {
+	c: gfx.Canvas
+	l: editor.Layout
+	a: ^editor.Studio
+	t: Theme
+}
+
+internal fun DrawFrame(c: gfx.Canvas, a: ^editor.Studio, layout: editor.Layout, images: ^Images) -> Bool {
+	Refresh(c, a, layout, images)
+	c.Begin()
+	Render(c, a, layout, images)
+	c.End() >= 0
+}
+
+fun Render(c: gfx.Canvas, a: ^editor.Studio, l: editor.Layout, images: ^Images) {
+	let t = ThemeAt(a.darkMix)
+	let view = View{
+		a: a
+		c: c
+		l: l
+		t: t
+	}
+	c.Transform(l.scale, 0.0, 0.0)
+	c.Fill(model.Rect(0.0, 0.0, l.w + 1.0, l.h + 1.0), 0.0, if a.expanded { 0x070816 } else { t.bg })
+	if !a.expanded {
+		view.Header()
+	}
+	view.Preview(images.oldFrame)
+	view.Player()
+	if !a.expanded {
+		view.Shelf(images.thumbs)
+		view.Inspector()
+	}
+	if a.tour.active {
+		view.Tour()
+	}
+	if a.metrics.visible {
+		view.Statistics()
+	}
+	view.Overlay()
+}

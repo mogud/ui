@@ -1,0 +1,58 @@
+//! 标题栏、工程名与窗口操作。
+
+import core.math
+import src.editor
+import src.graphics as gfx
+import src.model
+
+def View {
+	fun Header(self) {
+		let c = self.c
+		let a = self.a
+		let t = self.t
+		let w = self.l.w
+		c.Fill(model.Rect(0.0, 0.0, w, 68.0), 0.0, t.card)
+		c.Fill(model.Rect(0.0, 67.0, w, 1.0), 0.0, t.edge)
+		c.Logo(28.0, 18.0)
+		c.Text(model.Rect(74.0, 0.0, 82.0, 66.0), "Luma", 26, 700, gfx.LEFT, t.ink)
+		c.Fill(model.Rect(161.0, 22.0, 1.0, 24.0), 0.0, t.edge)
+		let title = self.l.Item(editor.TITLE)
+		let text = if a.title.editing { a.title.draft } else { a.title.value }
+		let tw = math.Min(191.0, c.Measure(text, 16, 600))
+		let tx = title.x + 10.0
+		if a.title.editing {
+			c.Fill(title, 8.0, t.field)
+			c.Outline(title, 8.0, t.accent, 1.0, 1.5)
+			if a.title.selected {
+				c.Fill(model.Rect(tx, 22.0, tw, 24.0), 2.0, model.Mix(t.card, t.accent, 0.28))
+			}
+			if !a.title.selected && math.Fract(a.clock) < 0.57 {
+				let caret = c.Measure(text.Slice(0, a.title.caret), 16, 600)
+				c.Fill(model.Rect(tx + caret, 23.0, 1.5, 22.0), 0.0, t.accent)
+			}
+		} else {
+			self.Hover(editor.TITLE, model.Rect(title.x, title.y, tw + 49.0, title.h))
+			c.Icon(editor.TITLE, tx + tw + 20.0, 34.0, t.muted)
+		}
+		c.Text(model.Rect(tx, title.y, title.w - 15.0, title.h), text, 16, 600, gfx.LEFT, t.ink)
+		self.Tool(editor.UNDO, editor.UNDO, false)
+		self.Tool(editor.REDO, editor.REDO, false)
+		c.Fill(model.Rect(w - 390.0, 23.0, 1.0, 22.0), 0.0, t.edge)
+		self.Tool(editor.HELP, editor.HELP, false)
+		self.Tool(editor.THEME, if a.dark { SUN_ICON } else { editor.THEME }, false)
+		let action = self.l.Item(editor.EXPORT)
+		c.Primary(action, self.Hot(editor.EXPORT), a.input.down == editor.EXPORT)
+		c.Icon(editor.EXPORT, action.x + 24.0, action.Cy(), 0xffffff)
+		c.Text(model.Rect(action.x + 40.0, action.y, 72.0, action.h), "导出 PNG", 14, 600, gfx.LEFT, 0xffffff)
+		c.Fill(model.Rect(w - 151.0, 20.0, 1.0, 28.0), 0.0, t.edge)
+		for id in editor.MINIMIZE..editor.QUIT + 1 {
+			let r = self.l.Item(id)
+			let close = id == editor.QUIT && a.input.hot == id
+			if a.input.hot == id {
+				c.Fill(r, 0.0, if close { 0xd92d45 } else { t.field })
+			}
+			let icon = if id == editor.MAXIMIZE && a.maximized { RESTORE_ICON } else { id }
+			c.Icon(icon, r.Cx(), r.Cy(), if close { 0xffffff } else { t.body })
+		}
+	}
+}

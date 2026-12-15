@@ -1,0 +1,34 @@
+//! 隐藏窗口上逐一绘制全部预设，检查真实 HWND 渲染目标。
+
+import std.time
+import src.model
+
+const FRAMES_PER_SCENE: I64 = 12
+
+fun SmokeTest(hwnd: I64, host: ^Host, w: I64, h: I64) -> I64 {
+	Println("Client area " + I64ToString(host.width) + " x " + I64ToString(host.height))
+	if host.width != w || host.height != h {
+		Println("初始客户区不完整")
+		return 4
+	}
+	PaintWindow(hwnd, host)
+	host.frames = 0
+	var tick = time.NowNanos()
+	let total = model.SCENES * FRAMES_PER_SCENE
+	for i in 0..total {
+		host.app.scene = model.Preset(i / FRAMES_PER_SCENE)
+		host.app.player.position = (i % FRAMES_PER_SCENE) as F64 / FRAMES_PER_SCENE as F64
+		PaintWindow(hwnd, host)
+		if host.failures != 0 { break }
+		if (i + 1) % FRAMES_PER_SCENE == 0 {
+			Println(model.SceneName(i / FRAMES_PER_SCENE) + ": " + I64ToString(time.ElapsedNanos(tick) / (FRAMES_PER_SCENE * 1000)) + " us/frame")
+			tick = time.NowNanos()
+		}
+	}
+	Println("Direct2D frames: " + I64ToString(host.frames) + " / " + I64ToString(total))
+	if host.frames == total {
+		0
+	} else {
+		3
+	}
+}

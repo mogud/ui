@@ -1,0 +1,133 @@
+//! 单个顶层窗口持有会话和绘制资源。消息循环退出后按依赖顺序释放。
+@file:Unsafe
+
+import core.math
+import std.ffi
+import std.time
+import src.editor
+import src.graphics as gfx
+import src.view
+
+internal enum Mode {
+	Interactive
+	Demo
+	Smoke
+}
+
+struct Host {
+	app: ^editor.Studio
+	dev: gfx.Device
+	canvas: gfx.Canvas
+	images: ^view.Images
+	width: I64
+	height: I64
+	last: I64
+	next: I64
+	idle: Bool = false
+	busy: Bool = false
+	tracking: Bool = false
+	failures: I64 = 0
+	frames: I64 = 0
+	count: I64 = 0
+	interval: I64 = 0
+}
+
+unsafe var windowHost: ?^Host = .None
+
+// 本演示只有一个顶层窗口。撤销、播放和输入状态留在 Studio 内。
+
+fun ClientLayout(host: ^Host) -> editor.Layout {
+	editor.LayoutFor(host.width, host.height, host.app.expanded)
+}
+
+internal fun Run(dev: gfx.Device, mode: Mode) -> I64 {
+	_ = setAwareness(-4)
+	let instance = moduleHandle(0)
+	var name: Array[U16, 64] = Array.Zero()
+	var title: Array[U16, 128] = Array.Zero()
+	_ = gfx.Wide("Lin.Luma.Canvas", name.AsPtr(), 64)
+	_ = gfx.Wide("Luma · Lin Direct UI", title.AsPtr(), 128)
+	let handler = ffi.CFunc.Of(WindowProc)
+	let wc = WindowClass{
+		proc: handler as I64
+		instance: instance
+		cursor: loadCursor(0, 32512)
+		name: name.AsPtr()
+	}
+	if registerClass(&wc) == 0 {
+		Println("RegisterClassW 失败 " + I64ToString(lastError() as I64))
+		return 2
+	}
+	var work: Array[I32, 4] = [0, 0, 1440, 900]
+	_ = systemParameters(48, 0, work.AsPtr(), 0)
+	let sw = (work[2] - work[0]) as I64
+	let sh = (work[3] - work[1]) as I64
+	let dpi = systemDpi() as F64 / 96.0
+	let scale = math.Min(dpi, math.Min((sw - 52) as F64 / 1280.0, (sh - 42) as F64 / 822.0))
+	let w = math.MaxI64(880, (1280.0 * scale) as I64)
+	let h = math.MaxI64(560, (822.0 * scale) as I64)
+	let x = work[0] as I64 + (sw - w) / 2
+	let y = work[1] as I64 + (sh - h) / 2
+	let hwnd = createWindow(0, name.AsPtr(), title.AsPtr(), 0x00cf0000, x as I32, y as I32, w as I32, h as I32, 0, 0, instance, 0)
+	if hwnd == 0 {
+		Println("CreateWindowExW 失败 " + I64ToString(lastError() as I64))
+		return 2
+	}
+	let corner: I32 = 2
+	let margins: Array[I32, 4] = [1, 1, 1, 1]
+	_ = dwmSet(hwnd, 33, &corner, 4)
+	_ = extendFrame(hwnd, margins.AsPtr())
+	// 首次创建 HWND 时系统可使用简化版 WM_NCCALCSIZE，显式重算一次完整客户区。
+	_ = positionWindow(hwnd, 0, 0, 0, 0, 0, 0x37)
+	var rect: Array[I32, 4] = Array.Zero()
+	_ = clientRect(hwnd, rect.AsPtr())
+	let images = view.EmptyImages()
+	let start = time.NowNanos()
+	let host = box Host{
+		app: editor.NewStudio()
+		dev: dev
+		canvas: dev.EmptyCanvas()
+		images: images
+		width: rect[2] as I64
+		height: rect[3] as I64
+		last: start
+		next: start
+		interval: start
+	}
+	host.app.tour.active = mode == .Demo
+	windowHost = .Some(host)
+	if mode == .Smoke {
+		let result = SmokeTest(hwnd, host, w, h)
+		_ = destroyWindow(hwnd)
+		windowHost = .None
+		DropTarget(host)
+		return result
+	}
+
+	var procs: Array[U32, 2] = Array.Zero()
+	if consoleProcesses(procs.AsPtr(), 2) == 1 {
+		_ = freeConsole()
+	}
+	_ = showWindow(hwnd, 5)
+	_ = invalidate(hwnd, 0, 0)
+	_ = setTimer(hwnd, 1, 10, 0)
+
+	var msg: Array[I64, 8] = Array.Zero()
+	var status: I64 = 0
+	for true {
+		let result = getMessage(msg.AsPtr(), 0, 0, 0)
+		if result < 0 {
+			status = 3
+			break
+		}
+		if result == 0 {
+			status = msg[2]
+			break
+		}
+		_ = translateMessage(msg.AsPtr())
+		_ = dispatchMessage(msg.AsPtr())
+	}
+	windowHost = .None
+	DropTarget(host)
+	status
+}

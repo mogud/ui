@@ -1,0 +1,52 @@
+//! 演示提示和绘制性能面板。
+
+import core.math
+import src.editor
+import src.graphics as gfx
+import src.model
+
+def View {
+	fun Tour(self) {
+		let a = self.a
+		let c = self.c
+		let tag = editor.TourTag()
+		c.Fill(tag, 9.0, self.t.lilac)
+		c.Dot(tag.x + 16.0, tag.Cy(), 3.2, self.t.accent, 1.0)
+		c.Text(model.Rect(tag.x + 27.0, tag.y, 147.0, tag.h), "自动演示  ·  点击接管", 13, 550, gfx.LEFT, self.t.accent)
+		if a.tour.cueTime <= 0.0 { return }
+		let r = self.l.Item(a.tour.cue)
+		let strength = a.tour.cueTime / 0.72
+		let x = if editor.Slider(a.tour.cue) { r.x + r.w * editor.SlideValue(a, a.tour.cue) as F64 / 100.0 } else { r.Cx() }
+		let y = r.Cy()
+		let radius = 12.0 + 15.0 * (1.0 - strength)
+		c.Dot(x, y, radius, self.t.accent, strength * 0.21)
+		c.Outline(model.Rect(x - radius, y - radius, radius * 2.0, radius * 2.0), radius, self.t.accent, strength, 1.8)
+	}
+
+	fun Statistics(self) {
+		let c = self.c
+		let a = self.a
+		let screen = self.l.screen
+		let bottom = math.Min(screen.Bottom() - 20.0, self.l.player.y - 16.0)
+		let area = model.Rect(screen.x + 20.0, bottom - 110.0, 262.0, 110.0)
+		c.Tint(area, 13.0, 0x0d1022, 0.90)
+		c.Outline(area, 13.0, 0xffffff, 0.23, 1.0)
+		let x = area.x + 16.0
+		let y = area.y
+		c.Text(model.Rect(x, y + 6.0, 154.0, 26.0), "Lin Direct UI", 14, 650, gfx.LEFT, 0xffffff)
+		c.Text(model.Rect(x + 102.0, y + 6.0, 127.0, 26.0), "1 HWND  ·  Direct2D", 12, 500, gfx.RIGHT, 0xb7bad3)
+		let fps = if a.player.playing { I64ToString(a.metrics.actualFps) + " FPS" } else { "已暂停" }
+		c.Text(model.Rect(x, y + 30.0, 94.0, 27.0), fps, 17, 650, gfx.LEFT, 0x79f4d0)
+		let ms = I64ToString(a.metrics.frameUs / 1000) + "." + I64ToString(a.metrics.frameUs / 100 % 10)
+		c.Text(model.Rect(x + 90.0, y + 30.0, 139.0, 27.0), ms + " ms / 帧", 14, 550, gfx.RIGHT, 0xffffff)
+		let baseline = y + 93.0
+		c.Line(x, baseline, x + 228.0, baseline, 0xffffff, 0.18, 1.0)
+		let n = a.metrics.samples.Len()
+		for i in 0..n {
+			let us = a.metrics.samples[i]
+			let h = math.Clamp(us as F64 * 0.0009, 1.0, 29.0)
+			let col = if us > 33333 { 0xffb088 } else { 0x80e1ff }
+			c.Fill(model.Rect(x + (editor.SAMPLE_COUNT - n + i) as F64 * 3.0, baseline - h, 2.0, h), 1.0, col)
+		}
+	}
+}

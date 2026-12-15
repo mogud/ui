@@ -1,0 +1,181 @@
+//! 统一在 20 × 20 的网格内绘制图标，不依赖私用区图标字体。
+
+import src.editor
+import src.graphics as gfx
+import src.model
+
+const PAUSE_ICON: I64 = 100
+const CHECK_ICON: I64 = 101
+const SUN_ICON: I64 = 102
+const BACK_ICON: I64 = 103
+const COLLAPSE_ICON: I64 = 104
+const CHEVRON: I64 = 105
+const KNOBS: I64 = 106
+const PRESETS_ICON: I64 = 107
+const RESTORE_ICON: I64 = 108
+const WAVE_ICON: I64 = 109
+const X_ICON: I64 = 110
+
+def gfx.Canvas {
+	fun Segment(self, x: F64, y: F64, x2: F64, y2: F64, rgb: I64, w: F64) {
+		self.Line(x, y, x2, y2, rgb, 1.0, w)
+		self.Dot(x, y, w * 0.5, rgb, 1.0)
+		self.Dot(x2, y2, w * 0.5, rgb, 1.0)
+	}
+
+	fun Ring(self, x: F64, y: F64, radius: F64, rgb: I64, w: F64) {
+		self.Outline(model.Rect(x - radius, y - radius, radius * 2.0, radius * 2.0), radius, rgb, 1.0, w)
+	}
+
+	fun Icon(self, id: I64, x: F64, y: F64, color: I64) {
+		let c = color
+		let pen = 1.7
+		if id == editor.QUIT || id == editor.CLOSE_DIALOG || id == X_ICON {
+			self.Segment(x - 5.0, y - 5.0, x + 5.0, y + 5.0, c, 1.45)
+			self.Segment(x - 5.0, y + 5.0, x + 5.0, y - 5.0, c, 1.45)
+		} else if id == editor.MINIMIZE {
+			self.Fill(model.Rect(x - 6.0, y - 0.5, 12.0, 1.3), 0.0, c)
+		} else if id == editor.MAXIMIZE {
+			self.Outline(model.Rect(x - 5.5, y - 5.5, 11.0, 11.0), 1.3, c, 1.0, 1.3)
+		} else if id == RESTORE_ICON {
+			self.Outline(model.Rect(x - 6.0, y - 3.0, 9.0, 9.0), 1.0, c, 1.0, 1.35)
+			let p = self.Path(x - 3.0, y - 5.0)
+			p.To(x - 3.0, y - 6.0)
+			p.To(x + 6.0, y - 6.0)
+			p.To(x + 6.0, y + 3.0)
+			p.To(x + 5.0, y + 3.0)
+			p.Finish(self.Solid(c, 1.0), 1.35)
+		} else if id == editor.UNDO || id == editor.REDO {
+			let dir = if id == editor.UNDO { 1.0 } else { -1.0 }
+			let p = self.Path(x - dir * 7.5, y - 3.5)
+			p.To(x + dir * 1.5, y - 3.5)
+			p.Cubic(x + dir * 10.0, y - 3.5, x + dir * 10.0, y + 6.5, x + dir * 1.0, y + 6.5)
+			p.To(x - dir * 1.5, y + 6.5)
+			p.Finish(self.Solid(c, 1.0), pen)
+			self.Segment(x - dir * 3.5, y - 7.5, x - dir * 7.5, y - 3.5, c, pen)
+			self.Segment(x - dir * 3.5, y + 0.5, x - dir * 7.5, y - 3.5, c, pen)
+		} else if id == editor.TITLE {
+			let p = self.Path(x - 6.5, y + 6.5)
+			p.To(x - 5.8, y + 2.6)
+			p.To(x + 3.8, y - 7.0)
+			p.To(x + 7.0, y - 3.8)
+			p.To(x - 2.6, y + 5.8)
+			p.To(x - 6.5, y + 6.5)
+			p.Finish(self.Solid(c, 1.0), 1.45)
+			self.Line(x + 1.6, y - 4.8, x + 4.8, y - 1.6, c, 1.0, 1.45)
+		} else if id == editor.THEME {
+			let p = self.Path(x - 1.7, y - 8.0)
+			p.Cubic(x - 13.5, y - 4.0, x - 5.0, y + 14.8, x + 6.5, y + 5.9)
+			p.To(x + 8.0, y + 3.3)
+			p.Cubic(x + 0.8, y + 5.0, x - 5.0, y - 2.9, x - 1.7, y - 8.0)
+			p.Finish(self.Solid(c, 1.0), 1.65)
+		} else if id == SUN_ICON {
+			self.Ring(x, y, 4.1, c, 1.6)
+			for i in 0..4 {
+				let a = if i % 2 == 0 { 1.0 } else { -1.0 }
+				let b = if i < 2 { 1.0 } else { -1.0 }
+				self.Segment(x + a * 5.0, y + b * 5.0, x + a * 6.4, y + b * 6.4, c, 1.6)
+				if i < 2 {
+					self.Segment(x + 7.0 * a, y, x + 9.0 * a, y, c, 1.6)
+				}
+				if i >= 2 {
+					self.Segment(x, y + 7.0 * a, x, y + 9.0 * a, c, 1.6)
+				}
+			}
+		} else if id == editor.HELP {
+			self.Ring(x, y, 8.3, c, 1.6)
+			let p = self.Path(x - 2.7, y - 2.7)
+			p.Cubic(x - 2.0, y - 6.6, x + 3.3, y - 5.3, x + 2.6, y - 2.2)
+			p.Cubic(x + 2.3, y - 0.4, x, y - 0.5, x, y + 1.9)
+			p.Finish(self.Solid(c, 1.0), pen)
+			self.Dot(x, y + 4.7, 1.0, c, 1.0)
+		} else if id == editor.EXPORT {
+			self.Segment(x, y - 8.0, x, y + 2.0, c, pen)
+			self.Segment(x - 3.7, y - 1.3, x, y + 2.4, c, pen)
+			self.Segment(x + 3.7, y - 1.3, x, y + 2.4, c, pen)
+			let p = self.Path(x - 7.0, y + 2.0)
+			p.To(x - 7.0, y + 5.0)
+			p.Cubic(x - 7.0, y + 7.0, x - 6.5, y + 7.0, x - 5.0, y + 7.0)
+			p.To(x + 5.0, y + 7.0)
+			p.Cubic(x + 6.5, y + 7.0, x + 7.0, y + 7.0, x + 7.0, y + 5.0)
+			p.To(x + 7.0, y + 2.0)
+			p.Finish(self.Solid(c, 1.0), pen)
+		} else if id == editor.EXPAND || id == COLLAPSE_ICON {
+			for i in 0..4 {
+				let a = if i % 2 == 0 { 1.0 } else { -1.0 }
+				let b = if i < 2 { 1.0 } else { -1.0 }
+				let from = if id == editor.EXPAND { 7.3 } else { 2.9 }
+				let to = 10.2 - from
+				self.Segment(x + a * from, y + b * from, x + a * to, y + b * from, c, pen)
+				self.Segment(x + a * from, y + b * from, x + a * from, y + b * to, c, pen)
+			}
+		} else if id == editor.PLAY {
+			let p = self.Path(x - 4.8, y - 7.0)
+			p.Cubic(x - 4.8, y - 8.3, x - 4.0, y - 8.7, x - 2.8, y - 8.0)
+			p.To(x + 7.4, y - 1.3)
+			p.Cubic(x + 8.7, y - 0.5, x + 8.7, y + 0.5, x + 7.4, y + 1.3)
+			p.To(x - 2.8, y + 8.0)
+			p.Cubic(x - 4.0, y + 8.7, x - 4.8, y + 8.3, x - 4.8, y + 7.0)
+			p.Finish(self.Solid(c, 1.0), 0.0)
+		} else if id == PAUSE_ICON {
+			self.Fill(model.Rect(x - 6.0, y - 7.5, 4.0, 15.0), 1.5, c)
+			self.Fill(model.Rect(x + 2.0, y - 7.5, 4.0, 15.0), 1.5, c)
+		} else if id == editor.RESTART || id == editor.RESET {
+			let p = self.Path(x - 6.8, y - 2.8)
+			p.Cubic(x - 4.0, y - 9.5, x + 6.8, y - 8.3, x + 6.8, y)
+			p.Cubic(x + 6.8, y + 8.6, x - 4.7, y + 9.6, x - 6.7, y + 2.0)
+			p.Finish(self.Solid(c, 1.0), pen)
+			self.Segment(x - 7.4, y - 6.5, x - 7.4, y - 1.8, c, pen)
+			self.Segment(x - 7.4, y - 1.8, x - 2.7, y - 1.8, c, pen)
+		} else if id == editor.REPEAT {
+			for i in 0..2 {
+				let v = if i == 0 { 1.0 } else { -1.0 }
+				let p = self.Path(x - 8.0 * v, y + 1.0 * v)
+				p.Cubic(x - 8.0 * v, y - 4.6 * v, x - 6.0 * v, y - 5.0 * v, x - 3.0 * v, y - 5.0 * v)
+				p.To(x + 6.8 * v, y - 5.0 * v)
+				p.Finish(self.Solid(c, 1.0), pen)
+				self.Segment(x + 4.5 * v, y - 8.0 * v, x + 7.4 * v, y - 5.0 * v, c, pen)
+				self.Segment(x + 4.5 * v, y - 2.0 * v, x + 7.4 * v, y - 5.0 * v, c, pen)
+			}
+		} else if id == editor.PREV || id == editor.NEXT {
+			let dir = if id == editor.NEXT { 1.0 } else { -1.0 }
+			self.Segment(x - dir * 2.1, y - 4.5, x + dir * 2.4, y, c, pen)
+			self.Segment(x + dir * 2.4, y, x - dir * 2.1, y + 4.5, c, pen)
+		} else if id == CHECK_ICON {
+			self.Segment(x - 4.6, y, x - 1.6, y + 3.0, c, 1.9)
+			self.Segment(x - 1.6, y + 3.0, x + 4.8, y - 3.6, c, 1.9)
+		} else if id == CHEVRON {
+			self.Segment(x - 4.0, y - 1.8, x, y + 2.2, c, pen)
+			self.Segment(x, y + 2.2, x + 4.0, y - 1.8, c, pen)
+		} else if id == editor.RANDOM {
+			self.Outline(model.Rect(x - 7.9, y - 7.9, 15.8, 15.8), 4.1, c, 1.0, pen)
+			self.Dot(x, y, 1.4, c, 1.0)
+			self.Dot(x - 3.6, y - 3.6, 1.4, c, 1.0)
+			self.Dot(x + 3.6, y + 3.6, 1.4, c, 1.0)
+		} else if id == PRESETS_ICON {
+			for i in 0..4 {
+				self.Outline(model.Rect(x - 8.0 + (i % 2) as F64 * 9.6, y - 8.0 + (i / 2) as F64 * 9.6, 6.4, 6.4), 1.4, c, 1.0, 1.55)
+			}
+		} else if id == KNOBS {
+			for i in 0..3 {
+				let cy = y + (i - 1) as F64 * 6.5
+				let cx = if i == 1 { x - 3.0 } else { x + 3.0 }
+				self.Segment(x - 8.0, cy, cx - 2.2, cy, c, 1.6)
+				self.Segment(cx + 2.2, cy, x + 8.0, cy, c, 1.6)
+				self.Ring(cx, cy, 2.05, c, 1.5)
+			}
+		} else if id == editor.SHORTER || id == editor.LONGER {
+			self.Segment(x - 5.5, y, x + 5.5, y, c, pen)
+			if id == editor.LONGER {
+				self.Segment(x, y - 5.5, x, y + 5.5, c, pen)
+			}
+		} else if id == WAVE_ICON {
+			for i in 0..2 {
+				let row = y + (i as F64 - 0.5) * 5.0
+				let p = self.Path(x - 8.0, row)
+				p.Cubic(x - 2.5, row - 8.0, x + 2.5, row + 8.0, x + 8.0, row)
+				p.Finish(self.Solid(c, 1.0), pen)
+			}
+		}
+	}
+}

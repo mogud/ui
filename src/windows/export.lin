@@ -1,0 +1,59 @@
+//! 导出按确认时的预览时间渲染一帧，不改变编辑器窗口的大小。
+@file:Unsafe
+
+import src.editor
+import src.graphics as gfx
+import src.model
+import src.scenes
+
+fun ExportScene(dev: gfx.Device, s: model.Scene, position: F64, width: I64, path: *U16) -> Bool {
+	let height = width * 9 / 16
+	let image = gfx.Bitmap(dev, width, height)
+	defer image.Dispose()
+	if !image.canvas.Valid() { return false }
+	image.canvas.Begin()
+	scenes.PaintScene(image.canvas, model.Rect(0.0, 0.0, width as F64, height as F64), s, position, false)
+	if image.canvas.End() < 0 { return false }
+	image.SavePath(path)
+}
+
+fun SaveFrame(hwnd: I64, dev: gfx.Device, a: ^editor.Studio) {
+	var path: Array[U16, 1024] = Array.Zero()
+	var title: Array[U16, 64] = Array.Zero()
+	var ext: Array[U16, 4] = Array.Zero()
+	var filter: Array[U16, 64] = Array.Zero()
+	let n = gfx.Wide("PNG 图像 (*.png)", filter.AsPtr(), 64)
+	_ = gfx.Wide("*.png", filter.AsPtr() + (n as I64 + 1), 24)
+	_ = gfx.Wide("png", ext.AsPtr(), 4)
+	_ = gfx.Wide("导出当前画面", title.AsPtr(), 64)
+	let w = editor.OutputWidth(a.exportSize)
+	let s = a.scene
+	let position = editor.PreviewTime(a)
+	let length = gfx.Wide(a.title.value + " - " + model.SceneName(s.kind) + ".png", path.AsPtr(), 1024)
+	for i in 0..length as I64 {
+		let ch = path[i] as I64
+		if ch == 34 || ch == 42 || ch == 47 || ch == 58 || ch == 60 || ch == 62 || ch == 63 || ch == 92 || ch == 124 {
+			path[i] = 95
+		}
+	}
+	let ofn = SaveDialog{
+		size: SizeOf[SaveDialog]() as U32
+		owner: hwnd
+		file: path.AsPtr()
+		maxFile: 1024
+		filter: filter.AsPtr()
+		title: title.AsPtr()
+		ext: ext.AsPtr()
+	}
+	if saveDialog(&ofn) == 0 {
+		if dialogError() != 0 {
+			editor.Notify(a, "无法打开保存对话框")
+		}
+		return
+	}
+	if ExportScene(dev, s, position, w, path.AsPtr()) {
+		editor.Notify(a, "已导出 PNG  ·  " + I64ToString(w) + " × " + I64ToString(w * 9 / 16))
+	} else {
+		editor.Notify(a, "导出失败，请检查保存位置")
+	}
+}

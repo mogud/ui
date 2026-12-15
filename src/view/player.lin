@@ -1,0 +1,128 @@
+//! 预览画布、播放控制条和预设列表。
+
+import core.math
+import src.editor
+import src.graphics as gfx
+import src.model
+import src.scenes
+
+def View {
+	fun Preview(self, previous: gfx.Tile) {
+		let c = self.c
+		let a = self.a
+		let r = self.l.screen
+		if !a.expanded {
+			self.Card(model.Rect(r.x, r.y, r.w, r.h + 64.0))
+		}
+		scenes.PaintScene(c, r, a.scene, editor.PreviewTime(a), false)
+		if a.transition.fade > 0.0 {
+			c.Blit(previous, r, a.transition.fade * a.transition.fade * (3.0 - 2.0 * a.transition.fade))
+		}
+		if a.grid {
+			for i in 1..3 {
+				let x = r.x + r.w * i as F64 / 3.0
+				let y = r.y + r.h * i as F64 / 3.0
+				c.Line(x, r.y, x, r.Bottom(), 0xffffff, 0.33, 1.0)
+				c.Line(r.x, y, r.Right(), y, 0xffffff, 0.33, 1.0)
+			}
+			c.Line(r.Cx() - 7.0, r.Cy(), r.Cx() + 7.0, r.Cy(), 0xffffff, 0.7, 1.0)
+			c.Line(r.Cx(), r.Cy() - 7.0, r.Cx(), r.Cy() + 7.0, 0xffffff, 0.7, 1.0)
+		}
+		if !a.expanded {
+			c.Corners(r, 18.0, self.t.bg, true)
+		}
+		let label = model.Rect(r.x + 20.0, r.y + 20.0, 97.0, 32.0)
+		c.Tint(label, 16.0, 0x10101e, 0.43)
+		c.Outline(label, 16.0, 0xffffff, 0.2, 1.0)
+		let dot = if a.player.playing { 0x5defbd } else { 0xffc86b }
+		c.Dot(label.x + 16.0, label.Cy(), 3.6, dot, 1.0)
+		if a.player.playing {
+			c.Dot(label.x + 16.0, label.Cy(), 5.4 + 1.2 * math.Sin(4.0 * a.clock), dot, 0.18)
+		}
+		c.Text(model.Rect(label.x + 28.0, label.y, 65.0, label.h), if a.player.playing { "实时预览" } else { "暂停预览" }, 13, 550, gfx.LEFT, 0xffffff)
+		let full = self.l.Item(editor.EXPAND)
+		c.Tint(full, 10.0, 0x171627, if a.input.hot == editor.EXPAND { 0.86 } else { 0.50 })
+		c.Outline(full, 10.0, 0xffffff, 0.21, 1.0)
+		c.Icon(if a.expanded { COLLAPSE_ICON } else { editor.EXPAND }, full.Cx(), full.Cy(), 0xffffff)
+	}
+
+	fun Player(self) {
+		let d = self.l.player
+		let c = self.c
+		let a = self.a
+		let t = self.t
+		if a.expanded {
+			self.Card(d)
+		}
+		let play = self.l.Item(editor.PLAY)
+		let radius = if a.input.down == editor.PLAY {
+			17.5
+		} else if a.input.hot == editor.PLAY {
+			21.0
+		} else {
+			20.0
+		}
+		c.Dot(play.Cx(), play.Cy(), radius, 0x6854ee, 1.0)
+		c.Icon(if a.player.playing { PAUSE_ICON } else { editor.PLAY }, play.Cx(), play.Cy(), 0xffffff)
+		self.Tool(editor.RESTART, editor.RESTART, false)
+		let track = self.l.Item(editor.SEEK)
+		let seconds = a.scene.duration
+		let y = track.Cy()
+		let x = track.x + track.w * a.player.position
+		c.Text(model.Rect(d.x + 101.0, d.y, 57.0, d.h), editor.FrameName(a.player.position, seconds), 14, 600, gfx.CENTER, t.ink)
+		c.Text(model.Rect(track.Right() + 7.0, d.y, 54.0, d.h), editor.FrameName(1.0, seconds), 14, 500, gfx.CENTER, t.muted)
+		c.Fill(model.Rect(track.x, y - 2.5, track.w, 5.0), 2.5, t.track)
+		c.Fill(model.Rect(track.x, y - 2.5, x - track.x, 5.0), 2.5, t.accent)
+		if a.input.hot == editor.SEEK || a.input.down == editor.SEEK {
+			c.Dot(x, y, 12.0, t.accent, 0.15)
+			let px = math.Clamp(a.input.x, track.x, track.Right())
+			let elapsed = editor.FrameName((px - track.x) / track.w, seconds)
+			c.Fill(model.Rect(px - 31.0, y - 52.0, 62.0, 29.0), 7.0, 0x25263a)
+			c.Text(model.Rect(px - 31.0, y - 52.0, 62.0, 29.0), elapsed, 13, 600, gfx.CENTER, 0xffffff)
+		}
+		c.Dot(x, y, 6.8, t.accent, 1.0)
+		let rate = self.l.Item(editor.RATE)
+		c.Fill(rate, 8.0, if self.Hot(editor.RATE) || a.menu == editor.RATE { t.lilac } else { t.field })
+		c.Text(model.Rect(rate.x + 1.0, rate.y, 48.0, rate.h), model.SpeedName(a.player.speed), 14, 600, gfx.CENTER, t.ink)
+		c.Icon(CHEVRON, rate.Right() - 14.0, rate.Cy(), t.muted)
+		self.Tool(editor.REPEAT, editor.REPEAT, a.player.loop)
+	}
+
+	fun Shelf(self, images: List[gfx.Tile]) {
+		let a = self.a
+		let c = self.c
+		let t = self.t
+		let r = self.l.area
+		let cy = self.l.Item(editor.PREV).Cy()
+		c.Icon(PRESETS_ICON, r.x + 10.0, cy, t.body)
+		c.Text(model.Rect(r.x + 30.0, cy - 17.0, 160.0, 34.0), "场景预设", 17, 650, gfx.LEFT, t.ink)
+		for id in editor.PREV..editor.NEXT + 1 {
+			let b = self.l.Item(id)
+			c.Fill(b, 9.0, if self.Hot(id) { t.lilac } else { t.card })
+			c.Outline(b, 9.0, t.edge, 1.0, 1.0)
+			c.Icon(id, b.Cx(), b.Cy(), t.body)
+		}
+		for i in 0..model.SCENES {
+			let id = i + editor.THUMB
+			let active = i == a.scene.kind
+			let r0 = self.l.Item(id)
+			let dy = if a.input.hot == id && a.input.down != id { -3.0 * math.Min(1.0, a.input.hoverTime * 10.0) } else { 0.0 }
+			let tile = model.Rect(r0.x, r0.y + dy, r0.w, r0.h)
+			if i < images.Len() && images[i].Valid() {
+				c.Blit(images[i], tile, 1.0)
+			} else {
+				scenes.PaintScene(c, tile, model.Preset(i), 0.16, true)
+			}
+			c.BottomFade(tile)
+			c.Corners(tile, 12.0, t.bg, false)
+			c.Text(model.Rect(tile.x + 14.0, tile.Bottom() - 35.0, tile.w - 30.0, 28.0), model.SceneName(i), 14, 600, gfx.LEFT, 0xffffff)
+			if active {
+				c.Outline(tile.Inset(-3.0), 15.0, t.accent, 1.0, 2.5)
+				c.Dot(tile.Right() - 19.0, tile.y + 19.0, 10.0, 0xffffff, 1.0)
+				c.Icon(CHECK_ICON, tile.Right() - 19.0, tile.y + 19.0, 0x6652e9)
+			} else if a.input.hot == id {
+				c.Outline(tile.Inset(-2.0), 14.0, t.accent, 0.48, 1.8)
+			}
+		}
+	}
+}

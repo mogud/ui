@@ -1,0 +1,55 @@
+//! 亮色和深色主题共享颜色角色，切换过程中平滑插值。
+
+import src.model
+
+struct Theme {
+	bg: I64 = 0xf4f5f9
+	card: I64 = 0xffffff
+	ink: I64 = 0x1c1d2e
+	body: I64 = 0x41445a
+	muted: I64 = 0x73788d
+	faint: I64 = 0xb7bbcb
+	edge: I64 = 0xe4e6ee
+	field: I64 = 0xf2f3f8
+	track: I64 = 0xe7e8f1
+	accent: I64 = 0x6652e9
+	lilac: I64 = 0xefedff
+}
+
+fun Colors(dark: Bool) -> Theme {
+	if !dark { return Theme{} }
+	Theme{
+		bg: 0x111219
+		card: 0x1d1f2b
+		ink: 0xf1f2fa
+		body: 0xd8d9e8
+		muted: 0xa0a4ba
+		faint: 0x565c73
+		edge: 0x323648
+		field: 0x292c3c
+		track: 0x373a4c
+		accent: 0x9c90ff
+		lilac: 0x363058
+	}
+}
+
+fun ThemeAt(fraction: F64) -> Theme {
+	if fraction <= 0.0 { return Colors(false) }
+	if fraction >= 1.0 { return Colors(true) }
+	let day = Colors(false)
+	let night = Colors(true)
+	let t = fraction * fraction * (3.0 - 2.0 * fraction)
+	Theme{
+		bg: model.Mix(day.bg, night.bg, t)
+		card: model.Mix(day.card, night.card, t)
+		ink: model.Mix(day.ink, night.ink, t)
+		body: model.Mix(day.body, night.body, t)
+		muted: model.Mix(day.muted, night.muted, t)
+		faint: model.Mix(day.faint, night.faint, t)
+		edge: model.Mix(day.edge, night.edge, t)
+		field: model.Mix(day.field, night.field, t)
+		track: model.Mix(day.track, night.track, t)
+		accent: model.Mix(day.accent, night.accent, t)
+		lilac: model.Mix(day.lilac, night.lilac, t)
+	}
+}

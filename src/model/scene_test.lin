@@ -1,0 +1,34 @@
+@file:When(BuildTarget.IS_TEST)
+
+import core.math
+import std.testing
+
+@Test
+fun LoopSeam(t: ^testing.Test) {
+	for kind in 0..SCENES {
+		var s = Preset(kind)
+		t.Equal(s.kind, kind)
+		t.Assert(s.palette >= 0 && s.palette < PALETTES)
+		t.Assert(s.duration > 0)
+		s.seed = 137
+		for ease in 0..3 {
+			s.ease = ease
+			for reverse in [false, true] {
+				s.reverse = reverse
+				let start = Phase(s, 0.0)
+				let end = Phase(s, 1.0)
+				t.Assert(math.Abs(math.Sin(start) - math.Sin(end)) < 0.00001)
+				t.Assert(math.Abs(math.Cos(start) - math.Cos(end)) < 0.00001)
+			}
+		}
+	}
+}
+
+@Test
+fun SharedEdge(t: ^testing.Test) {
+	let a = Rect(0.0, 0.0, 100.0, 80.0)
+	let b = Rect(a.Right(), 0.0, 100.0, 80.0)
+	t.Assert(!a.Contains(100.0, 40.0))
+	t.Assert(b.Contains(100.0, 40.0))
+	t.Assert(!b.Contains(100.0, b.Bottom()))
+}

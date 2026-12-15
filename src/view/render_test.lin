@@ -1,0 +1,43 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.testing
+import src.editor
+import src.graphics as gfx
+import src.model
+
+@Test
+fun CachedFrames(t: ^testing.Test) {
+	let device = gfx.OpenDevice()
+	defer device.Dispose()
+	t.Assert(device.Ready())
+	let image = gfx.Bitmap(device, 880, 560)
+	defer image.Dispose()
+	let c = image.canvas
+	t.Assert(c.Valid())
+	let a = editor.NewStudio()
+	let l = editor.LayoutFor(880, 560, false)
+	let images = EmptyImages()
+	defer DropImages(images)
+	t.Assert(DrawFrame(c, a, l, images))
+	t.Equal(images.thumbs.Len(), model.SCENES)
+	for thumb in images.thumbs {
+		t.Assert(thumb.Valid())
+	}
+	t.Assert(!images.oldFrame.Valid())
+
+	// 连续切换时，过渡缓存必须跟随上一帧，结束后应释放。
+	for kind in 1..model.SCENES {
+		editor.Choose(a, kind)
+		_ = editor.Advance(a, l, 0.1)
+		t.Assert(DrawFrame(c, a, l, images))
+		t.Assert(images.oldFrame.Valid())
+		t.Equal(images.generation, a.transition.generation)
+	}
+	_ = editor.Advance(a, l, 0.4)
+	t.Assert(DrawFrame(c, a, l, images))
+	t.Assert(!images.oldFrame.Valid())
+	DropImages(images)
+	t.Equal(images.thumbs.Len(), 0)
+	t.Assert(DrawFrame(c, a, l, images))
+	t.Equal(images.thumbs.Len(), model.SCENES)
+}

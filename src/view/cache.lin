@@ -1,0 +1,71 @@
+//! 缩略图与切换时的上一帧。重建窗口渲染目标时一起释放。
+
+import core.math
+import src.editor
+import src.graphics as gfx
+import src.model
+import src.scenes
+
+internal struct Images {
+	thumbs: List[gfx.Tile]
+	oldFrame: gfx.Tile
+	generation: I64 = 0
+}
+
+internal fun EmptyImages() -> ^Images {
+	let thumbnails: List[gfx.Tile] = []
+	box Images{ thumbs: thumbnails; oldFrame: gfx.EmptyTile() }
+}
+
+internal fun DropImages(images: ^Images) {
+	for thumb in images.thumbs {
+		thumb.Dispose()
+	}
+	images.thumbs.Clear()
+	images.oldFrame.Dispose()
+	images.oldFrame = gfx.EmptyTile()
+	images.generation = 0
+}
+
+fun Refresh(c: gfx.Canvas, ui: ^editor.Studio, l: editor.Layout, images: ^Images) {
+	if images.thumbs.Len() == 0 {
+		images.thumbs = Previews(c)
+	}
+	if ui.transition.fade <= 0.0 || ui.transition.generation != images.generation {
+		images.oldFrame.Dispose()
+		images.oldFrame = gfx.EmptyTile()
+	}
+	if ui.transition.fade <= 0.0 || ui.transition.generation == images.generation {
+		return
+	}
+	images.generation = ui.transition.generation
+	let w = math.Min(1920.0, math.Ceil(l.screen.w * l.scale))
+	let h = math.Ceil(w * 9.0 / 16.0)
+	let layer = c.Layer(w, h)
+	if layer.Valid() {
+		layer.Begin()
+		scenes.PaintScene(layer, model.Rect(0.0, 0.0, w, h), ui.transition.previous, ui.transition.previousTime, false)
+		if layer.End() >= 0 {
+			images.oldFrame = layer.ToBitmap()
+		}
+	}
+	layer.Dispose()
+}
+
+fun Previews(c: gfx.Canvas) -> List[gfx.Tile] {
+	let images: List[gfx.Tile] = []
+	for i in 0..model.SCENES {
+		let layer = c.Layer(410.0, 188.0)
+		var bitmap = gfx.EmptyTile()
+		if layer.Valid() {
+			layer.Begin()
+			scenes.PaintScene(layer, model.Rect(0.0, 0.0, 410.0, 188.0), model.Preset(i), 0.16, true)
+			if layer.End() >= 0 {
+				bitmap = layer.ToBitmap()
+			}
+		}
+		layer.Dispose()
+		images.Push(bitmap)
+	}
+	images
+}

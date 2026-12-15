@@ -1,0 +1,98 @@
+//! 标题输入和编辑。使用 UTF-8 字节偏移保存光标。
+
+import core.math
+import std.strings
+
+// 文本光标按 UTF-8 码点跨越字节，不在多字节字符内截断。
+internal struct ProjectTitle {
+	internal value: String = "流光实验"
+	internal draft: String = ""
+	internal editing: Bool = false
+	internal selected: Bool = false
+	internal caret: I64 = 0
+	surrogate: I64 = 0
+}
+
+fun Before(s: String, at: I64) -> I64 {
+	var i = math.MaxI64(0, at - 1)
+	for i > 0 && s.ByteAt(i) as I64 & 192 == 128 {
+		i -= 1
+	}
+	i
+}
+
+fun After(s: String, at: I64) -> I64 {
+	var i = math.MinI64(s.Len(), at + 1)
+	for i < s.Len() && s.ByteAt(i) as I64 & 192 == 128 {
+		i += 1
+	}
+	i
+}
+
+internal fun FinishTitle(a: ^Studio, commit: Bool) {
+	if commit && a.title.draft.Trim().Len() > 0 {
+		a.title.value = a.title.draft.Trim()
+	}
+	a.title.editing = false
+	a.title.selected = false
+	a.title.surrogate = 0
+}
+
+internal fun InsertTitle(a: ^Studio, code: I64) {
+	if !a.title.editing || code < 32 || code == 127 { return }
+	if code >= 0xd800 && code <= 0xdbff {
+		a.title.surrogate = code
+		return
+	}
+	var ch = code
+	if code >= 0xdc00 && code <= 0xdfff && a.title.surrogate != 0 {
+		ch = 65536 + (a.title.surrogate - 0xd800) * 1024 + code - 0xdc00
+	}
+	a.title.surrogate = 0
+	if let .Some(rune) = Char.FromCode(ch) {
+		if a.title.selected {
+			a.title.draft = ""
+			a.title.caret = 0
+			a.title.selected = false
+		}
+		let added = rune.ToString()
+		if a.title.draft.Chars().ToList().Len() >= 12 { return }
+		a.title.draft = a.title.draft.Slice(0, a.title.caret) + added + a.title.draft.Slice(a.title.caret, a.title.draft.Len())
+		a.title.caret += added.Len()
+	}
+}
+
+fun EditKey(a: ^Studio, key: I64, ctrl: Bool) {
+	if key == KEY_ENTER || key == KEY_TAB || key == KEY_ESCAPE {
+		FinishTitle(a, key != KEY_ESCAPE)
+		return
+	}
+	if key == b'A' as I64 && ctrl {
+		a.title.selected = true
+		return
+	}
+	if key == KEY_BACKSPACE || key == KEY_DELETE {
+		if a.title.selected {
+			a.title.draft = ""
+			a.title.caret = 0
+			a.title.selected = false
+			return
+		}
+		let lo = if key == KEY_BACKSPACE { Before(a.title.draft, a.title.caret) } else { a.title.caret }
+		let hi = if key == KEY_DELETE { After(a.title.draft, a.title.caret) } else { a.title.caret }
+		a.title.draft = a.title.draft.Slice(0, lo) + a.title.draft.Slice(hi, a.title.draft.Len())
+		a.title.caret = lo
+	}
+	if key == KEY_HOME || key == KEY_LEFT || key == KEY_END || key == KEY_RIGHT {
+		if key == KEY_HOME || key == KEY_LEFT && a.title.selected {
+			a.title.caret = 0
+		} else if key == KEY_END || a.title.selected {
+			a.title.caret = a.title.draft.Len()
+		} else if key == KEY_LEFT {
+			a.title.caret = Before(a.title.draft, a.title.caret)
+		} else {
+			a.title.caret = After(a.title.draft, a.title.caret)
+		}
+		a.title.selected = false
+	}
+}
