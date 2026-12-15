@@ -1,0 +1,8 @@
+pub fun Greet(who: String) -> String {
+	"hello, " + who
+}
+
+pub fun Main() -> I64 {
+	Println(Greet("ui"))
+	0
+}
