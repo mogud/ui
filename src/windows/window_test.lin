@@ -18,7 +18,7 @@ fun PngExport(t: ^testing.Test) {
 	let device = gfx.OpenDevice()
 	defer device.Dispose()
 	t.Assert(device.Ready())
-	let path = t.TempDir() + "/frame.png"
+	let path = t.TempDir() + "/画布 ✨ 高清.png"
 	var buffer: Array[U16, 1024] = Array.Zero()
 	let saved = unsafe {
 		_ = gfx.Wide(path, buffer.AsPtr(), 1024)
