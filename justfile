@@ -1,7 +1,7 @@
 set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
-version := "0.10.0"
-sha256 := "79f2723f12597a127f096faf04a3d77c5c3831b9a1f0267eaeb50d7ee597ed71"
+version := "0.11.1"
+sha256 := "914693eadc460f0f035d3743c9e7adce297d5b3c123acd800d2a06ca9cbcd763"
 local_lin := "./.lin/bin/lin.exe"
 lin := if path_exists(local_lin) == "true" { local_lin } else { "lin" }
 app := "./.lin/bin/ui.exe"
@@ -63,3 +63,8 @@ preview: build
 
 # 检查、测试并验证真实窗口绘图
 verify: check test smoke
+
+# 生成可直接启动的 Windows 便携包
+[windows]
+package: verify
+    tar.exe -a -cf .lin/ui-windows-x64.zip -C .lin/bin ui.exe

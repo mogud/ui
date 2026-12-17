@@ -1,10 +1,12 @@
 # Luma · Lin Direct UI
 
-一个用 [Lin 0.10.0](https://github.com/mogud/lin/releases/tag/0.10.0) 编写的 Windows x64 动效编辑器示例。主界面只有一个顶层窗口。Lin 负责布局、输入、动画时钟和绘制，通过 `std.ffi` 调用 Direct2D、DirectWrite 和 WIC。四个场景、图标和控件全部由代码绘制。
+一个用 [Lin 0.11.1](https://github.com/mogud/lin/releases/tag/0.11.1) 编写的 Windows x64 动效编辑器示例。主界面只有一个顶层窗口。Lin 负责布局、输入、动画时钟和绘制，通过 `std.ffi` 调用 Direct2D、DirectWrite 和 WIC。四个场景、图标和控件全部由代码绘制。
 
 ![Luma 的极光丝带预览、播放控制、场景预设和参数面板](docs/preview.png)
 
 ## 运行
+
+[下载 Windows x64 便携包](https://github.com/mogud/ui/releases/latest/download/ui-windows-x64.zip)。解压后双击 `ui.exe` 即可。
 
 在 Windows 10 / 11 x64 上安装 [just](https://github.com/casey/just)，然后在项目根目录运行以下命令。
 
@@ -13,7 +15,7 @@ just setup
 just demo
 ```
 
-`just setup` 下载官方 Windows x64 工具链，校验 SHA-256 后安装到项目的 `.lin/`。已有 Lin 0.10.0 的环境可以跳过这一步。构建时优先使用本地工具链，其次查找 PATH 中的 `lin`。
+`just setup` 下载官方 Windows x64 工具链，校验 SHA-256 后安装到项目的 `.lin/`。已有 Lin 0.11.1 的环境可以跳过这一步。构建时优先使用本地工具链，其次查找 PATH 中的 `lin`。
 
 `just demo` 会循环演示四个场景、滑杆、参数面板和明暗主题。每轮 18 秒，点击或按 Esc 即可接管。用 `just run` 可直接进入交互模式。构建产物是 `.lin/bin/ui.exe`，运行时使用 Windows 自带的图形库。
 
@@ -51,9 +53,10 @@ just demo
 just check
 just test src/editor -v --no-cache
 just verify
+just package
 ```
 
-`just verify` 依次执行严格检查、各模块测试、原生构建和隐藏窗口绘制。最后一项为每个场景绘制 12 帧。用 `just fmt` 格式化全部 Lin 源码，用 `just preview` 更新上方的界面预览图。
+`just verify` 依次执行严格检查、各模块测试、原生构建和隐藏窗口绘制。最后一项为每个场景绘制 12 帧。`just package` 验证通过后生成 `.lin/ui-windows-x64.zip`。用 `just fmt` 格式化全部 Lin 源码，用 `just preview` 更新上方的界面预览图。
 
 ```powershell
 just build
@@ -61,5 +64,3 @@ just build
 ```
 
 省略最后一个参数可生成默认界面。其余可选状态为 `menu`、`help` 和 `export`。
-
-4 个旧问题已在 Lin 0.10.0 上复测通过。详见[最小复现和版本对照](docs/lin-issues.md)。
