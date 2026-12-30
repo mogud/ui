@@ -1,8 +1,8 @@
 set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
-version := "0.11.1"
-sha256 := "914693eadc460f0f035d3743c9e7adce297d5b3c123acd800d2a06ca9cbcd763"
-local_lin := "./.lin/bin/lin.exe"
+version := "0.22.0-rc.2"
+sha256 := "509e5878936ce208b080292743827bed8563ec2e96ccbb1c474c56c1680385d6"
+local_lin := "./.lin/sdk/" + version + "/bin/lin.exe"
 lin := if path_exists(local_lin) == "true" { local_lin } else { "lin" }
 app := "./.lin/bin/ui.exe"
 
@@ -14,19 +14,17 @@ default:
 setup:
     @$ErrorActionPreference = 'Stop'; \
     $pkg = 'lin-{{version}}-windows-x86_64'; \
-    $zip = ".lin/tmp/$pkg.zip"; $stage = ".lin/tmp/sdk/$pkg"; \
-    New-Item -ItemType Directory -Force -Path .lin/bin,.lin/tmp/sdk | Out-Null; \
+    $zip = ".lin/tmp/$pkg.zip"; $sdk = ".lin/sdk/{{version}}"; \
+    New-Item -ItemType Directory -Force -Path .lin/bin,.lin/tmp,$sdk | Out-Null; \
     $sha = [System.Security.Cryptography.SHA256]::Create(); \
     $digest = { [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $zip).Path))).Replace('-', '') }; \
     if (!(Test-Path -LiteralPath $zip) -or (& $digest) -ne '{{sha256}}') { \
-        $url = "https://github.com/mogud/lin/releases/download/{{version}}/$pkg.zip"; \
+        $url = "https://github.com/linlang-dev/lin/releases/download/{{version}}/$pkg.zip"; \
         curl.exe -fSL --retry 2 -o $zip $url; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } \
     }; \
     if ((& $digest) -ne '{{sha256}}') { throw 'Lin release SHA-256 mismatch' }; \
-    $sha.Dispose(); tar.exe -xf $zip -C .lin/tmp/sdk; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; \
-    foreach ($dir in @('core', 'std', 'runtime')) { Copy-Item -LiteralPath "$stage/$dir" -Destination .lin -Recurse -Force }; \
-    Copy-Item -LiteralPath "$stage/bin/lin.exe" -Destination .lin/bin/lin.exe -Force; \
-    & './.lin/bin/lin.exe' version
+    $sha.Dispose(); tar.exe -xf $zip --strip-components=1 -C $sdk; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; \
+    & "$sdk/bin/lin.exe" version
 
 # 按 Lin 官方格式整理全部模块
 [windows]
@@ -43,7 +41,7 @@ test *args:
 
 # 构建单文件原生应用
 build:
-    {{lin}} build
+    {{lin}} build -o {{app}}
 
 # 启动交互窗口
 run: build

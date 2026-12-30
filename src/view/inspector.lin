@@ -61,7 +61,7 @@ def View {
 		c.Outline(stepper, 8.0, t.edge, 1.0, 1.2)
 		self.Tool(editor.SHORTER, editor.SHORTER, false)
 		self.Tool(editor.LONGER, editor.LONGER, false)
-		c.Text(stepper, I64ToString(s.duration) + " s", 15, 600, gfx.CENTER, t.ink)
+		c.Text(stepper, "${s.duration} s", 15, 600, gfx.CENTER, t.ink)
 		self.SliderRow(editor.MOVEMENT, "运动幅度")
 		let fps = self.l.Item(editor.FPS)
 		c.Text(model.Rect(x, fps.y, width, fps.h), "目标帧率", 15, 500, gfx.LEFT, t.body)

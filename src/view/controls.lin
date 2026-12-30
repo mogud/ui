@@ -124,7 +124,7 @@ def View {
 		c.Text(name, label, 15, 500, gfx.LEFT, t.body)
 		let field = model.Rect(r.Right() - 52.0, name.y, 52.0, 25.0)
 		c.Fill(field, 6.0, if hot { t.lilac } else { t.field })
-		c.Text(field, I64ToString(n) + "%", 13, 600, gfx.CENTER, if hot { t.accent } else { t.body })
+		c.Text(field, "${n}%", 13, 600, gfx.CENTER, if hot { t.accent } else { t.body })
 		let y = r.Cy() + 1.5
 		let x = r.x + r.w * n as F64 * 0.01
 		c.Fill(model.Rect(r.x, y - 2.5, r.w, 5.0), 2.5, t.track)

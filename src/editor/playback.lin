@@ -72,8 +72,8 @@ fun Tick(a: ^Studio, layout: Layout, dt: F64) {
 
 internal fun FrameName(position: F64, seconds: I64) -> String {
 	let n = (position * seconds as F64) as I64
-	if n < 10 { return "00:0" + I64ToString(n) }
-	"00:" + I64ToString(n)
+	if n < 10 { return "00:0${n}" }
+	"00:${n}"
 }
 
 internal fun OutputWidth(size: I64) -> I64 {

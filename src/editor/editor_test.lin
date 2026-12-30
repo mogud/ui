@@ -23,6 +23,17 @@ fun SharedLayout(t: ^testing.Test) {
 }
 
 @Test
+fun EmptyHistoryKeepsScene(t: ^testing.Test) {
+	let a = NewStudio()
+	let generation = a.transition.generation
+	Restore(a, false)
+	Restore(a, true)
+	t.Equal(a.transition.generation, generation)
+	t.Equal(a.history.past.Len(), 0)
+	t.Equal(a.history.future.Len(), 0)
+}
+
+@Test
 fun DragOnceUndoOnce(t: ^testing.Test) {
 	let a = NewStudio()
 	let l = LayoutFor(1280, 822, false)
@@ -78,6 +89,8 @@ fun UnicodeTitle(t: ^testing.Test) {
 	InsertTitle(a, 0x6797)
 	InsertTitle(a, 0xd83c)
 	InsertTitle(a, 0xdf19)
+	// 超出 Unicode 范围的输入不能在转为 U32 时截断成有效字符。
+	InsertTitle(a, 0x100000042)
 	InsertTitle(a, 0x0041)
 	t.Equal(a.title.draft, "林🌙A")
 	Key(a, 37, false, false)

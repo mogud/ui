@@ -37,16 +37,19 @@ fun Remember(a: ^Studio) {
 }
 
 fun Restore(a: ^Studio, redo: Bool) {
-	if redo {
-		if a.history.future.Len() == 0 { return }
-		Transition(a)
-		a.history.past.Push(a.scene)
-		a.scene = a.history.future.Pop()
+	let restored = if redo {
+		a.history.future.Pop()
 	} else {
-		if a.history.past.Len() == 0 { return }
+		a.history.past.Pop()
+	}
+	if let .Some(scene) = restored {
 		Transition(a)
-		a.history.future.Push(a.scene)
-		a.scene = a.history.past.Pop()
+		if redo {
+			a.history.past.Push(a.scene)
+		} else {
+			a.history.future.Push(a.scene)
+		}
+		a.scene = scene
 	}
 }
 

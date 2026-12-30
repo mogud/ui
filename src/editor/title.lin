@@ -49,7 +49,8 @@ internal fun InsertTitle(a: ^Studio, code: I64) {
 		ch = 65536 + (a.title.surrogate - 0xd800) * 1024 + code - 0xdc00
 	}
 	a.title.surrogate = 0
-	if let .Some(rune) = Char.FromCode(ch) {
+	if ch > 0x10ffff { return }
+	if let .Some(rune) = Char.FromCode(ch as U32) {
 		if a.title.selected {
 			a.title.draft = ""
 			a.title.caret = 0

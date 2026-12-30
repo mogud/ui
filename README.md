@@ -1,6 +1,6 @@
 # Luma · Lin Direct UI
 
-一个用 [Lin 0.11.1](https://github.com/mogud/lin/releases/tag/0.11.1) 编写的 Windows x64 动效编辑器示例。主界面只有一个顶层窗口。Lin 负责布局、输入、动画时钟和绘制，通过 `std.ffi` 调用 Direct2D、DirectWrite 和 WIC。四个场景、图标和控件全部由代码绘制。
+一个用 [Lin 0.22.0-rc.2](https://github.com/linlang-dev/lin/releases/tag/0.22.0-rc.2) 编写的 Windows x64 动效编辑器示例。主界面只有一个顶层窗口。Lin 负责布局、输入、动画时钟和绘制，通过 `core.ffi` 调用 Direct2D、DirectWrite 和 WIC。四个场景、图标和控件全部由代码绘制。
 
 ![Luma 的极光丝带预览、播放控制、场景预设和参数面板](docs/preview.png)
 
@@ -15,7 +15,7 @@ just setup
 just demo
 ```
 
-`just setup` 下载官方 Windows x64 工具链，校验 SHA-256 后安装到项目的 `.lin/`。已有 Lin 0.11.1 的环境可以跳过这一步。构建时优先使用本地工具链，其次查找 PATH 中的 `lin`。
+`just setup` 下载官方 Windows x64 工具链，校验 SHA-256 后安装到项目的 `.lin/sdk/0.22.0-rc.2/`。已有 Lin 0.22.0-rc.2 的环境可以跳过这一步。构建时优先使用本地工具链，其次查找 PATH 中的 `lin`。
 
 `just demo` 会循环演示四个场景、滑杆、参数面板和明暗主题。每轮 18 秒，点击或按 Esc 即可接管。用 `just run` 可直接进入交互模式。构建产物是 `.lin/bin/ui.exe`，运行时使用 Windows 自带的图形库。
 

@@ -14,7 +14,7 @@ fun ScreenY(lp: I64) -> I64 {
 }
 
 fun NonClient(hwnd: I64, host: ^Host, lp: I64) -> I64 {
-	var p: Array[I32, 2] = [ScreenX(lp) as I32, ScreenY(lp) as I32]
+	let p: Array[I32, 2] = [ScreenX(lp) as I32, ScreenY(lp) as I32]
 	_ = toClient(hwnd, p.AsPtr())
 	let x = p[0] as I64
 	let y = p[1] as I64
@@ -93,7 +93,7 @@ fun HandlePointer(hwnd: I64, host: ^Host, msg: U32, lp: I64) {
 	let a = host.app
 	if msg == WM_MOUSEMOVE {
 		if !host.tracking {
-			var info: Array[I64, 3] = [0x200000018, hwnd, 0]
+			let info: Array[I64, 3] = [0x200000018, hwnd, 0]
 			host.tracking = trackMouse(info.AsPtr()) != 0
 		}
 		let old = a.input.hot
@@ -149,7 +149,7 @@ fun WindowProc(hwnd: I64, msg: U32, wp: I64, lp: I64) -> I64 {
 			return 0
 		}
 		if msg == WM_PAINT {
-			var info: Array[I64, 10] = Array.Zero()
+			let info: Array[I64, 10] = Array.Zero()
 			_ = beginPaint(hwnd, info.AsPtr())
 			PaintWindow(hwnd, host)
 			_ = endPaint(hwnd, info.AsPtr())

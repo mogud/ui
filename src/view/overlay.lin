@@ -87,7 +87,7 @@ def View {
 			}
 			c.Text(model.Rect(r.x + 41.0, r.y, 150.0, r.h), label, 15, 600, gfx.LEFT, t.ink)
 			let w = editor.OutputWidth(i)
-			let pixels = I64ToString(w) + " × " + I64ToString(w * 9 / 16)
+			let pixels = "${w} × ${w * 9 / 16}"
 			c.Text(model.Rect(r.Right() - 183.0, r.y, 169.0, r.h), pixels, 14, 500, gfx.RIGHT, t.body)
 		}
 	}

@@ -19,9 +19,9 @@ fun ExportScene(dev: gfx.Device, s: model.Scene, position: F64, width: I64, path
 
 fun SaveFrame(hwnd: I64, dev: gfx.Device, a: ^editor.Studio) {
 	var path: Array[U16, 1024] = Array.Zero()
-	var title: Array[U16, 64] = Array.Zero()
-	var ext: Array[U16, 4] = Array.Zero()
-	var filter: Array[U16, 64] = Array.Zero()
+	let title: Array[U16, 64] = Array.Zero()
+	let ext: Array[U16, 4] = Array.Zero()
+	let filter: Array[U16, 64] = Array.Zero()
 	let n = gfx.Wide("PNG 图像 (*.png)", filter.AsPtr(), 64)
 	_ = gfx.Wide("*.png", filter.AsPtr() + (n as I64 + 1), 24)
 	_ = gfx.Wide("png", ext.AsPtr(), 4)
@@ -52,7 +52,7 @@ fun SaveFrame(hwnd: I64, dev: gfx.Device, a: ^editor.Studio) {
 		return
 	}
 	if ExportScene(dev, s, position, w, path.AsPtr()) {
-		editor.Notify(a, "已导出 PNG  ·  " + I64ToString(w) + " × " + I64ToString(w * 9 / 16))
+		editor.Notify(a, "已导出 PNG  ·  ${w} × ${w * 9 / 16}")
 	} else {
 		editor.Notify(a, "导出失败，请检查保存位置")
 	}

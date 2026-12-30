@@ -35,9 +35,9 @@ def View {
 		let y = area.y
 		c.Text(model.Rect(x, y + 6.0, 154.0, 26.0), "Lin Direct UI", 14, 650, gfx.LEFT, 0xffffff)
 		c.Text(model.Rect(x + 102.0, y + 6.0, 127.0, 26.0), "1 HWND  ·  Direct2D", 12, 500, gfx.RIGHT, 0xb7bad3)
-		let fps = if a.player.playing { I64ToString(a.metrics.actualFps) + " FPS" } else { "已暂停" }
+		let fps = if a.player.playing { "${a.metrics.actualFps} FPS" } else { "已暂停" }
 		c.Text(model.Rect(x, y + 30.0, 94.0, 27.0), fps, 17, 650, gfx.LEFT, 0x79f4d0)
-		let ms = I64ToString(a.metrics.frameUs / 1000) + "." + I64ToString(a.metrics.frameUs / 100 % 10)
+		let ms = "${a.metrics.frameUs / 1000}.${a.metrics.frameUs / 100 % 10}"
 		c.Text(model.Rect(x + 90.0, y + 30.0, 139.0, 27.0), ms + " ms / 帧", 14, 550, gfx.RIGHT, 0xffffff)
 		let baseline = y + 93.0
 		c.Line(x, baseline, x + 228.0, baseline, 0xffffff, 0.18, 1.0)
